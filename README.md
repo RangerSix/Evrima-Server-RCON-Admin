@@ -1,0 +1,83 @@
+# Evrima Server RCON Admin
+
+A Windows desktop app for administering a dedicated **The Isle: Evrima** server
+over RCON.
+
+This is an unofficial community tool. It is not affiliated with or endorsed by
+the developers or publishers of The Isle.
+
+## Important: local server only
+
+The app connects only to `127.0.0.1`. **It must run on the same computer as the
+game server.** It cannot connect to a remote server, and it will not work with
+rented hosting unless you can run Windows programs on the server machine itself.
+
+## Features
+
+- **Dashboard:** server details and player count.
+- **Players:** connected player names and identifiers, extra details when the
+  server provides them (dinosaur, growth, health, stamina, location), and Kick
+  and Ban actions with confirmation.
+- **Messaging:** server-wide announcements and direct messages.
+- **Server Controls:** save server data and wipe corpses.
+- **Whitelist:** view status, enable or disable the whitelist, and add or remove
+  player identifiers.
+
+## Server setup
+
+RCON must be enabled in the server's `Game.ini`:
+
+```ini
+bRconEnabled=true
+RconPassword="choose-a-strong-password"
+RconPort=8888
+```
+
+Restart the server after changing these settings. Never share your RCON password
+or a `Game.ini` that contains it. Because the app connects locally, you do not
+need to open the RCON port to the internet for it.
+
+## Using the app
+
+1. Start your Evrima server.
+2. Run `Evrima Server RCON Admin.exe` on the same computer.
+3. Enter the RCON port and password, then select **Connect**.
+
+The password is not saved; you enter it each time you connect. Only the port
+number is remembered, in
+`%LOCALAPPDATA%\EvrimaServerRconAdmin\local-settings.json`.
+
+## Building from source
+
+Requirements: Windows and the
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also
+open `Evrima Server RCON Admin.slnx` in Visual Studio 2026.
+
+From the repository folder:
+
+```powershell
+dotnet build "Evrima Server RCON Admin.slnx"
+dotnet test "Evrima Server RCON Admin.slnx"
+```
+
+To create a build that runs without installing .NET:
+
+```powershell
+dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x86 --self-contained true -o publish
+```
+
+## Player list problems and privacy
+
+The **Players** page has a diagnostic capture for troubleshooting the server's
+player list response.
+
+> **Warning:** The raw response contains player names and identifiers. Do not
+> post it or a screenshot of it in public.
+
+When reporting a problem, use the option to copy the **redacted** diagnostic
+report, and check it before posting.
+
+## License
+
+Released under the [MIT License](LICENSE). Third-party components are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Evrima Server RCON Admin/Evrima Server RCON Admin.csproj" />
+  <Project Path="EvrimaServerRconAdmin.Tests/EvrimaServerRconAdmin.Tests.csproj" />
+</Solution>
