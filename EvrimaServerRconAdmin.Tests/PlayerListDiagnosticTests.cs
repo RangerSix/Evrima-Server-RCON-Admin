@@ -153,34 +153,4 @@ public sealed class PlayerListDiagnosticTests
         Assert.Equal("Ceratosaurus", result.Dinosaur);
         Assert.Equal(0.5, result.Growth);
     }
-
-    [Fact]
-    public void DiagnosticReportIncludesCompletionLengthAndParserResultWithoutPlayerValues()
-    {
-        const string response = "PlayerList\nEOS-123,76561190000000001\nFirst Player,Second Player";
-
-        var report = PlayerListDiagnosticReport.Create(true, response, false, "Expected player ID and name rows.");
-
-        Assert.Contains("PlayerList request completed: True", report);
-        Assert.Contains($"Response length: {response.Length} characters", report);
-        Assert.Contains("Parser: failure (Expected player ID and name rows.)", report);
-        Assert.Contains("[redacted]", report);
-        Assert.Contains("Line 2: [redacted]", report);
-        Assert.DoesNotContain("EOS-123", report);
-        Assert.DoesNotContain("76561190000000001", report);
-        Assert.DoesNotContain("First Player", report);
-        Assert.DoesNotContain("Second Player", report);
-    }
-
-    [Fact]
-    public void DiagnosticReportShowsRequestFailureWithoutClaimingAnEmptyList()
-    {
-        var report = PlayerListDiagnosticReport.Create(false, null, null, null);
-
-        Assert.Contains("PlayerList request completed: False", report);
-        Assert.Contains("Response length: not received", report);
-        Assert.Contains("Parser: not run", report);
-        Assert.Contains("[no response received]", report);
-        Assert.DoesNotContain("0 players", report);
-    }
 }

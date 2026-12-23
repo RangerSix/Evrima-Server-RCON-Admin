@@ -25,11 +25,6 @@ public partial class Form1 : Form
     private Label? _dashboardPlayerCount;
     private Label? _dashboardPageTitle;
     private Label? _playersResultStatus;
-    private Label? _playerListDiagnosticStatus;
-    private TextBox? _playerListDiagnosticRaw;
-    private Button? _playerListDiagnosticCaptureButton;
-    private Button? _playerListDiagnosticCopyButton;
-    private string? _playerListDiagnosticReport;
     private Label? _whitelistStatusLabel;
     private Label? _whitelistStatusDetails;
     private TextBox? _playerAdministrationReason;
@@ -1140,10 +1135,9 @@ public partial class Form1 : Form
         _dashboardRefreshButton!.Text = "Refresh Players";
         ClearDashboardContent();
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = AppTheme.Background, Padding = new Padding(0, 0, 0, 12) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = AppTheme.Background, Padding = new Padding(0, 0, 0, 12) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 230));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
         _dashboardContent.Controls.Add(layout);
 
@@ -1203,135 +1197,10 @@ public partial class Form1 : Form
         _playerGrid.SelectionChanged += (_, _) => UpdatePlayerAdministrationButtons();
         layout.Controls.Add(_playerGrid, 0, 1);
 
-        var diagnosticPanel = CreateSectionPanel();
-        diagnosticPanel.Dock = DockStyle.Fill;
-        var diagnosticLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = AppTheme.Panel };
-        diagnosticLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        diagnosticLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        diagnosticLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        diagnosticLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        diagnosticLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        diagnosticPanel.Controls.Add(diagnosticLayout);
-        diagnosticLayout.Controls.Add(CreateSectionTitle("PlayerList diagnostics"), 0, 0);
-        diagnosticLayout.Controls.Add(new Label
-        {
-            Text = "Raw responses may contain player identifiers and other sensitive data. This response is displayed in memory only and is not written to disk.",
-            AutoSize = true,
-            ForeColor = AppTheme.Warning,
-            MaximumSize = new Size(900, 0),
-            Margin = new Padding(0, 0, 0, 6)
-        }, 0, 1);
-        _playerListDiagnosticRaw = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            Multiline = true,
-            ReadOnly = true,
-            WordWrap = false,
-            ScrollBars = ScrollBars.Both,
-            BackColor = AppTheme.Sidebar,
-            ForeColor = AppTheme.PrimaryText,
-            BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Consolas", 9.5F),
-            Text = "Select Capture to request and inspect the raw PlayerList response."
-        };
-        diagnosticLayout.Controls.Add(_playerListDiagnosticRaw, 0, 2);
-        var diagnosticActions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = true, BackColor = AppTheme.Panel, Margin = new Padding(0, 6, 0, 0) };
-        _playerListDiagnosticCaptureButton = CreateSecondaryButton("Capture PlayerList response", 220);
-        _playerListDiagnosticCaptureButton.Click += async (_, _) => await CapturePlayerListDiagnosticsAsync();
-        _playerListDiagnosticCopyButton = CreateSecondaryButton("Copy redacted report", 160);
-        _playerListDiagnosticCopyButton.Enabled = false;
-        _playerListDiagnosticCopyButton.Click += (_, _) => CopyPlayerListDiagnosticReport();
-        _playerListDiagnosticStatus = new Label { Text = "No diagnostic capture yet.", AutoSize = true, ForeColor = AppTheme.SecondaryText, Margin = new Padding(8, 10, 0, 0) };
-        diagnosticActions.Controls.Add(_playerListDiagnosticCaptureButton);
-        diagnosticActions.Controls.Add(_playerListDiagnosticCopyButton);
-        diagnosticActions.Controls.Add(_playerListDiagnosticStatus);
-        diagnosticLayout.Controls.Add(diagnosticActions, 0, 3);
-        layout.Controls.Add(diagnosticPanel, 0, 2);
-
         _activityOutput = CreateActivityOutput();
         _activityOutput.Text = string.Join(Environment.NewLine, _activityHistory);
-        layout.Controls.Add(_activityOutput, 0, 3);
+        layout.Controls.Add(_activityOutput, 0, 2);
         UpdateDashboardConnectionStatus();
-    }
-
-    private async Task CapturePlayerListDiagnosticsAsync()
-    {
-        var session = _activeSession;
-        if (session?.IsConnected != true)
-        {
-            _playerListDiagnosticStatus!.Text = "Unavailable: the local RCON session is disconnected.";
-            _playerListDiagnosticStatus.ForeColor = AppTheme.Error;
-            _playerListDiagnosticRaw!.Text = "No response received.";
-            _playerListDiagnosticReport = PlayerListDiagnosticReport.Create(false, null, null, null);
-            _playerListDiagnosticCopyButton!.Enabled = true;
-            return;
-        }
-
-        _playerListDiagnosticCaptureButton!.Enabled = false;
-        _playerListDiagnosticCopyButton!.Enabled = false;
-        _playerListDiagnosticStatus!.Text = "Requesting PlayerList…";
-        _playerListDiagnosticStatus.ForeColor = AppTheme.SecondaryText;
-        try
-        {
-            var result = await session.GetPlayerListDiagnosticAsync(CancellationToken.None);
-            if (_currentDashboardPage != "Players" || _playerListDiagnosticRaw is null)
-            {
-                return;
-            }
-
-            _lastSuccessfulCommunication = DateTimeOffset.Now;
-            // The Windows edit control does not render bare LF line breaks.
-            _playerListDiagnosticRaw!.Text = result.RawResponse.ReplaceLineEndings();
-            _playerListDiagnosticReport = PlayerListDiagnosticReport.Create(true, result.RawResponse, result.ParserSucceeded, result.ParserError);
-            _playerListDiagnosticStatus.Text = result.ParserSucceeded
-                ? $"Request completed; parser succeeded ({result.Players.Count} player(s))."
-                : $"Request completed; parser failed: {result.ParserError}";
-            _playerListDiagnosticStatus.ForeColor = result.ParserSucceeded ? AppTheme.PrimaryText : AppTheme.Warning;
-            _playerListDiagnosticCopyButton.Enabled = true;
-        }
-        catch (Exception exception) when (IsRconQueryException(exception))
-        {
-            if (_currentDashboardPage != "Players" || _playerListDiagnosticRaw is null)
-            {
-                return;
-            }
-
-            var error = GetQueryError(exception, "player list");
-            _playerListDiagnosticRaw!.Text = "No response received.";
-            _playerListDiagnosticReport = PlayerListDiagnosticReport.Create(false, null, null, null);
-            _playerListDiagnosticStatus!.Text = error;
-            _playerListDiagnosticStatus.ForeColor = AppTheme.Error;
-            _playerListDiagnosticCopyButton!.Enabled = true;
-        }
-        finally
-        {
-            if (_playerListDiagnosticCaptureButton is not null)
-            {
-                _playerListDiagnosticCaptureButton.Enabled = true;
-            }
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
-        }
-    }
-
-    private void CopyPlayerListDiagnosticReport()
-    {
-        if (_playerListDiagnosticReport is null)
-        {
-            return;
-        }
-
-        try
-        {
-            Clipboard.SetText(_playerListDiagnosticReport);
-            _playerListDiagnosticStatus!.Text = "Redacted diagnostic report copied. The raw response was not copied.";
-            _playerListDiagnosticStatus.ForeColor = AppTheme.SecondaryText;
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            _playerListDiagnosticStatus!.Text = "Could not copy the redacted report to the clipboard.";
-            _playerListDiagnosticStatus.ForeColor = AppTheme.Error;
-        }
     }
 
     private async Task RefreshCurrentPageAsync()
@@ -1710,8 +1579,6 @@ public partial class Form1 : Form
 
         var controls = _dashboardContent.Controls.Cast<Control>().ToArray();
         _dashboardContent.Controls.Clear();
-        _playerListDiagnosticRaw?.Clear();
-        _playerListDiagnosticReport = null;
         foreach (var control in controls)
         {
             control.Dispose();
@@ -1723,10 +1590,6 @@ public partial class Form1 : Form
         _serverDetailsTable = null;
         _playerGrid = null;
         _playersResultStatus = null;
-        _playerListDiagnosticStatus = null;
-        _playerListDiagnosticRaw = null;
-        _playerListDiagnosticCaptureButton = null;
-        _playerListDiagnosticCopyButton = null;
         _whitelistStatusLabel = null;
         _whitelistStatusDetails = null;
         _whitelistIdentifierInput = null;
@@ -1935,12 +1798,6 @@ public partial class Form1 : Form
 
     private void ResetControls()
     {
-        _playerListDiagnosticRaw?.Clear();
-        _playerListDiagnosticReport = null;
-        _playerListDiagnosticRaw = null;
-        _playerListDiagnosticStatus = null;
-        _playerListDiagnosticCaptureButton = null;
-        _playerListDiagnosticCopyButton = null;
         var oldControls = Controls.Cast<Control>().ToArray();
         Controls.Clear();
         foreach (var control in oldControls)

@@ -74,16 +74,10 @@ To create a build that runs without installing .NET:
 dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x86 --self-contained true -o publish
 ```
 
-## Player list problems and privacy
+## Privacy
 
-The **Players** page has a diagnostic capture for troubleshooting the server's
-player list response.
-
-> **Warning:** The raw response contains player names and identifiers. Do not
-> post it or a screenshot of it in public.
-
-When reporting a problem, use the option to copy the **redacted** diagnostic
-report, and check it before posting.
+The **Players** page shows player names and identifiers. Blur or crop them before
+posting screenshots in public, including when reporting a problem.
 
 ## License
 

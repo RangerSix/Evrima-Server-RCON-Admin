@@ -6,7 +6,6 @@ public interface ILocalRconSession : IAsyncDisposable, IPlayerAdministrationRcon
 {
     Task ConnectAndVerifyAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<ServerPlayer>> GetPlayerListAsync(CancellationToken cancellationToken);
-    Task<PlayerListDiagnosticResult> GetPlayerListDiagnosticAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<ServerPlayer>> GetPlayerDataAsync(CancellationToken cancellationToken);
     Task<string> AnnounceAsync(string message, CancellationToken cancellationToken);
     Task<string> SendDirectMessageAsync(string player, string message, CancellationToken cancellationToken);

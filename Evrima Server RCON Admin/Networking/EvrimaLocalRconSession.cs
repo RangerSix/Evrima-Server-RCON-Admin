@@ -136,28 +136,6 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
             cancellationToken);
     }
 
-    public Task<PlayerListDiagnosticResult> GetPlayerListDiagnosticAsync(CancellationToken cancellationToken)
-    {
-        return SendCommandAsync(
-            EvrimaRconCommand.PlayerList,
-            response =>
-            {
-                try
-                {
-                    return new PlayerListDiagnosticResult(response, EvrimaRconResponseParser.ParsePlayerList(response), null);
-                }
-                catch (FormatException exception)
-                {
-                    return new PlayerListDiagnosticResult(response, Array.Empty<ServerPlayer>(), exception.Message);
-                }
-                catch (NotSupportedException exception)
-                {
-                    return new PlayerListDiagnosticResult(response, Array.Empty<ServerPlayer>(), exception.Message);
-                }
-            },
-            cancellationToken);
-    }
-
     public Task<IReadOnlyList<ServerPlayer>> GetPlayerDataAsync(CancellationToken cancellationToken)
     {
         return SendCommandAsync(
