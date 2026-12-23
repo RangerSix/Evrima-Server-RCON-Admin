@@ -6,6 +6,14 @@ over RCON.
 This is an unofficial community tool. It is not affiliated with or endorsed by
 the developers or publishers of The Isle.
 
+## Download
+
+**[Download the latest release](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases/latest)**
+
+Get the `.zip` file ending in `win-x86.zip` (not "Source code"), extract all of
+it, then run `Evrima Server RCON Admin.exe`. No .NET install is needed. The app
+is not code-signed, so Windows SmartScreen may show a warning.
+
 ## Important: local server only
 
 The app connects only to `127.0.0.1`. **It must run on the same computer as the
