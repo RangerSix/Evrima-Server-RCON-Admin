@@ -11,7 +11,9 @@ namespace Evrima_Server_RCON_Admin
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1());
+            using var iconStream = typeof(Program).Assembly.GetManifestResourceStream("AppIcon.ico")!;
+            using var icon = new Icon(iconStream);
+            Application.Run(new Form1 { Icon = icon });
         }
     }
 }
