@@ -142,7 +142,7 @@ public sealed class SessionTimeoutTests
         (SemaphoreSlim)typeof(EvrimaLocalRconSession).GetField("_commandLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session)!;
 
     // Speaks just enough of the Evrima RCON protocol on loopback for the real client library.
-    private sealed class FakeRconServer : IDisposable
+    internal sealed class FakeRconServer : IDisposable
     {
         public const string Password = "test-password";
         private const byte AuthPacket = 0x01;

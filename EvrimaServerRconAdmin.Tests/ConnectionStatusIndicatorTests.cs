@@ -77,13 +77,18 @@ public sealed class ConnectionStatusIndicatorTests
     });
 
     // The session is injected directly so that no test saves the user's RCON port setting.
-    internal static Form1 CreateConnectedForm(FakeSession session)
+    internal static Form1 CreateConnectedForm(ILocalRconSession session)
     {
         var form = new Form1(new EvrimaLocalRconSessionFactory());
+        Connect(form, session);
+        return form;
+    }
+
+    internal static void Connect(Form1 form, ILocalRconSession session)
+    {
         SetField(form, "_activeSession", session);
         SetField(form, "_whitelistManagementService", new WhitelistManagementService(session));
         Invoke(form, "BuildDashboard");
-        return form;
     }
 
     internal static Task Refresh(Form1 form) => (Task)Invoke(form, "RefreshCurrentPageAsync")!;
@@ -134,15 +139,18 @@ public sealed class ConnectionStatusIndicatorTests
         public bool DropOnNextRequest { get; set; }
         public Exception? RequestError { get; set; }
         public TaskCompletionSource? Gate { get; set; }
+        public List<ServerPlayer> Players { get; } = [];
+        public int RequestCount { get; private set; }
+        private bool _disposed;
 
         public Task<ServerDetailsSnapshot> GetServerDetailsAsync(CancellationToken cancellationToken) =>
             RespondAsync(new ServerDetailsSnapshot(new Dictionary<string, string> { ["bServerWhitelist"] = "true" }));
 
         public Task<IReadOnlyList<ServerPlayer>> GetPlayerListAsync(CancellationToken cancellationToken) =>
-            RespondAsync<IReadOnlyList<ServerPlayer>>([]);
+            RespondAsync<IReadOnlyList<ServerPlayer>>(Players.ToList());
 
         public Task<IReadOnlyList<ServerPlayer>> GetPlayerDataAsync(CancellationToken cancellationToken) =>
-            RespondAsync<IReadOnlyList<ServerPlayer>>([]);
+            RespondAsync<IReadOnlyList<ServerPlayer>>(Players.ToList());
 
         public Task ConnectAndVerifyAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> KickPlayerAsync(string playerId, string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -154,10 +162,17 @@ public sealed class ConnectionStatusIndicatorTests
         public Task<string> ToggleWhitelistAsync(bool enabled, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> AddWhitelistIdentifierAsync(string playerIdentifier, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> RemoveWhitelistIdentifierAsync(string playerIdentifier, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            _disposed = true;
+            IsConnected = false;
+            return ValueTask.CompletedTask;
+        }
 
         private async Task<T> RespondAsync<T>(T response)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            RequestCount++;
             if (Gate is not null)
             {
                 await Gate.Task;

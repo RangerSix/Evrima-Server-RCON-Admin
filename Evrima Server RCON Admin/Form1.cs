@@ -523,7 +523,8 @@ public partial class Form1 : Form
 
     private async Task RefreshWhitelistStatusAsync(bool recordActivity)
     {
-        if (_activeSession?.IsConnected != true || _whitelistManagementService is null)
+        var session = _activeSession;
+        if (session?.IsConnected != true || _whitelistManagementService is null)
         {
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             SetWhitelistStatusDetails("Unavailable: connect to the local RCON server to retrieve whitelist status.", AppTheme.Warning);
@@ -540,6 +541,10 @@ public partial class Form1 : Form
         try
         {
             var result = await _whitelistManagementService.RefreshStatusAsync(CancellationToken.None);
+            if (session != _activeSession)
+            {
+                return;
+            }
             SetWhitelistStatus(result.Status);
             SetWhitelistStatusDetails(result.Response, result.Status == WhitelistStatus.Unavailable ? AppTheme.Warning : AppTheme.SecondaryText);
             if (recordActivity)
@@ -550,6 +555,10 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (IsRconQueryException(exception))
         {
+            if (session != _activeSession)
+            {
+                return;
+            }
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             var error = GetQueryError(exception, "whitelist status");
             SetWhitelistStatusDetails(error, AppTheme.Warning);
@@ -560,17 +569,21 @@ public partial class Form1 : Form
         }
         finally
         {
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
-            UpdateWhitelistControlsEnabled(processing: false);
+            if (session == _activeSession)
+            {
+                UpdateLastCommunicationLabel();
+                UpdateDashboardConnectionStatus();
+                UpdateWhitelistControlsEnabled(processing: false);
+            }
         }
     }
 
     private async Task SetWhitelistEnabledAsync(bool enabled)
     {
         var service = _whitelistManagementService;
+        var session = _activeSession;
         var action = enabled ? "Enable Whitelist" : "Disable Whitelist";
-        if (_activeSession?.IsConnected != true || service is null)
+        if (session?.IsConnected != true || service is null)
         {
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             SetWhitelistStatusDetails("Unavailable: reconnect before changing whitelist settings.", AppTheme.Warning);
@@ -601,6 +614,12 @@ public partial class Form1 : Form
                 return;
             }
 
+            if (session != _activeSession)
+            {
+                AppendWhitelistActivity(action, null, result.CommandResponse ?? "No confirming response received.", "Disconnected before the result was confirmed.");
+                return;
+            }
+
             SetWhitelistStatus(result.Status);
             var expectedStatus = enabled ? WhitelistStatus.Enabled : WhitelistStatus.Disabled;
             var statusMessage = result.Confirmed
@@ -620,6 +639,11 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (IsRconQueryException(exception) || exception is ArgumentException or InvalidOperationException)
         {
+            if (session != _activeSession)
+            {
+                AppendWhitelistActivity(action, null, "No confirming response received.", "Disconnected before the result was confirmed.");
+                return;
+            }
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             var error = exception is ArgumentException or InvalidOperationException ? exception.Message : GetQueryError(exception, action);
             SetWhitelistStatusDetails($"{action} was not confirmed. {error}", AppTheme.Error);
@@ -628,9 +652,12 @@ public partial class Form1 : Form
         }
         finally
         {
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
-            UpdateWhitelistControlsEnabled(processing: false);
+            if (session == _activeSession)
+            {
+                UpdateLastCommunicationLabel();
+                UpdateDashboardConnectionStatus();
+                UpdateWhitelistControlsEnabled(processing: false);
+            }
         }
     }
 
@@ -647,7 +674,8 @@ public partial class Form1 : Form
             return;
         }
 
-        if (_activeSession?.IsConnected != true || service is null)
+        var session = _activeSession;
+        if (session?.IsConnected != true || service is null)
         {
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             SetWhitelistStatusDetails("Unavailable: reconnect before changing whitelist members.", AppTheme.Warning);
@@ -688,16 +716,24 @@ public partial class Form1 : Form
                     SetWhitelistStatusDetails($"{action} cancelled; no command was sent.", AppTheme.SecondaryText);
                     return;
                 }
-                _lastSuccessfulCommunication = DateTimeOffset.Now;
+                if (session == _activeSession)
+                {
+                    _lastSuccessfulCommunication = DateTimeOffset.Now;
+                }
             }
             catch (Exception exception) when (IsRconQueryException(exception) || exception is ArgumentException or InvalidOperationException or OperationCanceledException)
             {
                 commandError = exception is ArgumentException or InvalidOperationException ? exception.Message : GetQueryError(exception, action);
             }
 
-            var statusRefresh = await TryRefreshWhitelistStatusAsync();
+            var statusRefresh = await TryRefreshWhitelistStatusAsync(session, service);
             var response = string.Join(Environment.NewLine, new[] { commandResponse, statusRefresh.Result?.Response }.Where(value => !string.IsNullOrWhiteSpace(value)));
             var error = commandError ?? statusRefresh.Error;
+            if (session != _activeSession)
+            {
+                AppendWhitelistActivity(action, normalizedIdentifier, response.Length == 0 ? "No RCON response received." : response, error);
+                return;
+            }
             var detail = commandError is not null
                 ? $"{action} was not confirmed. {commandError}"
                 : statusRefresh.Error is not null
@@ -710,15 +746,28 @@ public partial class Form1 : Form
         }
         finally
         {
-            UpdateWhitelistControlsEnabled(processing: false);
+            if (session == _activeSession)
+            {
+                UpdateWhitelistControlsEnabled(processing: false);
+            }
         }
     }
 
-    private async Task<(WhitelistStatusResult? Result, string? Error)> TryRefreshWhitelistStatusAsync()
+    private async Task<(WhitelistStatusResult? Result, string? Error)> TryRefreshWhitelistStatusAsync(ILocalRconSession session, WhitelistManagementService service)
     {
+        const string disconnected = "Unavailable: disconnected before the whitelist status could be refreshed.";
+        if (session != _activeSession)
+        {
+            return (null, disconnected);
+        }
+
         try
         {
-            var result = await _whitelistManagementService!.RefreshStatusAsync(CancellationToken.None);
+            var result = await service.RefreshStatusAsync(CancellationToken.None);
+            if (session != _activeSession)
+            {
+                return (null, disconnected);
+            }
             SetWhitelistStatus(result.Status);
             if (result.Status == WhitelistStatus.Unavailable)
             {
@@ -729,6 +778,10 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (IsRconQueryException(exception))
         {
+            if (session != _activeSession)
+            {
+                return (null, disconnected);
+            }
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             return (null, GetQueryError(exception, "whitelist status"));
         }
@@ -902,6 +955,10 @@ public partial class Form1 : Form
         try
         {
             var players = await session.GetPlayerListAsync(CancellationToken.None);
+            if (session != _activeSession)
+            {
+                return;
+            }
             _knownPlayers.Clear();
             _knownPlayers.AddRange(players);
             if (_messageRecipientPicker is not null)
@@ -917,11 +974,18 @@ public partial class Form1 : Form
         }
         catch (Exception ex) when (IsRconQueryException(ex))
         {
+            if (session != _activeSession)
+            {
+                return;
+            }
             SetPageStatus(GetQueryError(ex, "recipient list"), AppTheme.Error);
         }
         finally
         {
-            UpdateDashboardConnectionStatus();
+            if (session == _activeSession)
+            {
+                UpdateDashboardConnectionStatus();
+            }
         }
     }
 
@@ -997,7 +1061,8 @@ public partial class Form1 : Form
 
     private async Task RefreshServerControlsAsync()
     {
-        if (_activeSession?.IsConnected != true)
+        var session = _activeSession;
+        if (session?.IsConnected != true)
         {
             SetPageStatus("Disconnected. Reconnect before requesting server details.", AppTheme.Error);
             DisplayServerControlsDetails(null);
@@ -1006,20 +1071,31 @@ public partial class Form1 : Form
 
         try
         {
-            var details = await _activeSession.GetServerDetailsAsync(CancellationToken.None);
+            var details = await session.GetServerDetailsAsync(CancellationToken.None);
+            if (session != _activeSession)
+            {
+                return;
+            }
             _lastSuccessfulCommunication = DateTimeOffset.Now;
             DisplayServerControlsDetails(details);
             SetPageStatus("Server details refreshed from the live RCON response.", AppTheme.Accent);
         }
         catch (Exception ex) when (IsRconQueryException(ex))
         {
+            if (session != _activeSession)
+            {
+                return;
+            }
             DisplayServerControlsDetails(null);
             SetPageStatus(GetQueryError(ex, "server information"), AppTheme.Error);
         }
         finally
         {
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
+            if (session == _activeSession)
+            {
+                UpdateLastCommunicationLabel();
+                UpdateDashboardConnectionStatus();
+            }
         }
     }
 
@@ -1247,11 +1323,19 @@ public partial class Form1 : Form
             try
             {
                 var details = await session.GetServerDetailsAsync(CancellationToken.None);
+                if (session != _activeSession)
+                {
+                    return;
+                }
                 _lastSuccessfulCommunication = DateTimeOffset.Now;
                 DisplayServerDetails(details);
             }
             catch (Exception ex) when (IsRconQueryException(ex))
             {
+                if (session != _activeSession)
+                {
+                    return;
+                }
                 AddServerDetailsUnavailable(GetQueryError(ex, "server information"));
             }
 
@@ -1260,6 +1344,10 @@ public partial class Form1 : Form
                 try
                 {
                     var players = await session.GetPlayerListAsync(CancellationToken.None);
+                    if (session != _activeSession)
+                    {
+                        return;
+                    }
                     _lastSuccessfulCommunication = DateTimeOffset.Now;
                     if (_currentDashboardPage == "Dashboard" && _dashboardPlayerCount is not null)
                     {
@@ -1268,6 +1356,10 @@ public partial class Form1 : Form
                 }
                 catch (Exception ex) when (IsRconQueryException(ex))
                 {
+                    if (session != _activeSession)
+                    {
+                        return;
+                    }
                     if (_currentDashboardPage == "Dashboard" && _dashboardPlayerCount is not null)
                     {
                         _dashboardPlayerCount.Text = "Unavailable";
@@ -1281,9 +1373,12 @@ public partial class Form1 : Form
         }
         finally
         {
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
-            SetRefreshEnabled(true);
+            if (session == _activeSession)
+            {
+                UpdateLastCommunicationLabel();
+                UpdateDashboardConnectionStatus();
+                SetRefreshEnabled(true);
+            }
         }
     }
 
@@ -1313,6 +1408,11 @@ public partial class Form1 : Form
         try
         {
             var players = await session.GetPlayerListAsync(CancellationToken.None);
+            // Disconnecting disposes the session, so it must not be used or reported on after this.
+            if (session != _activeSession)
+            {
+                return;
+            }
             _lastSuccessfulCommunication = DateTimeOffset.Now;
             if (_currentDashboardPage == "Players" && _playerGrid is not null && _playersResultStatus is not null)
             {
@@ -1329,11 +1429,20 @@ public partial class Form1 : Form
             try
             {
                 detailedPlayers = await session.GetPlayerDataAsync(CancellationToken.None);
+                if (session != _activeSession)
+                {
+                    return;
+                }
                 _lastSuccessfulCommunication = DateTimeOffset.Now;
             }
             catch (Exception ex) when (IsRconQueryException(ex))
             {
                 detailError = GetQueryError(ex, "detailed player data");
+            }
+
+            if (session != _activeSession)
+            {
+                return;
             }
 
             var displayPlayers = PlayerListDisplayData.MergeDetails(players, detailedPlayers);
@@ -1352,6 +1461,10 @@ public partial class Form1 : Form
         }
         catch (Exception ex) when (IsRconQueryException(ex))
         {
+            if (session != _activeSession)
+            {
+                return;
+            }
             if (_currentDashboardPage == "Players" && _playerGrid is not null && _playersResultStatus is not null)
             {
                 _playerGrid.DataSource = new BindingSource { DataSource = new List<ServerPlayer>() };
@@ -1361,10 +1474,13 @@ public partial class Form1 : Form
         }
         finally
         {
-            UpdateLastCommunicationLabel();
-            UpdateDashboardConnectionStatus();
-            SetRefreshEnabled(true);
-            UpdatePlayerAdministrationButtons();
+            if (session == _activeSession)
+            {
+                UpdateLastCommunicationLabel();
+                UpdateDashboardConnectionStatus();
+                SetRefreshEnabled(true);
+                UpdatePlayerAdministrationButtons();
+            }
         }
     }
 
