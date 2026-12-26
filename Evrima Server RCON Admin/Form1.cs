@@ -1579,6 +1579,12 @@ public partial class Form1 : Form
             return;
         }
 
+        if (_whitelistRefreshButton is not null)
+        {
+            // The Whitelist page may have disabled the shared header button; restore it on leaving.
+            SetRefreshEnabled(true);
+        }
+
         var controls = _dashboardContent.Controls.Cast<Control>().ToArray();
         _dashboardContent.Controls.Clear();
         foreach (var control in controls)

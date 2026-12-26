@@ -77,7 +77,7 @@ public sealed class ConnectionStatusIndicatorTests
     });
 
     // The session is injected directly so that no test saves the user's RCON port setting.
-    private static Form1 CreateConnectedForm(FakeSession session)
+    internal static Form1 CreateConnectedForm(FakeSession session)
     {
         var form = new Form1(new EvrimaLocalRconSessionFactory());
         SetField(form, "_activeSession", session);
@@ -86,7 +86,7 @@ public sealed class ConnectionStatusIndicatorTests
         return form;
     }
 
-    private static Task Refresh(Form1 form) => (Task)Invoke(form, "RefreshCurrentPageAsync")!;
+    internal static Task Refresh(Form1 form) => (Task)Invoke(form, "RefreshCurrentPageAsync")!;
 
     private static void AssertSidebar(Form1 form, string text, Color color)
     {
@@ -95,17 +95,17 @@ public sealed class ConnectionStatusIndicatorTests
         Assert.Equal(color, sidebar.ForeColor);
     }
 
-    private static object? Invoke(Form1 form, string method) =>
+    internal static object? Invoke(Form1 form, string method) =>
         typeof(Form1).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null);
 
-    private static FieldInfo Field(string name) =>
+    internal static FieldInfo Field(string name) =>
         typeof(Form1).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
 
     private static void SetField(Form1 form, string name, object value) => Field(name).SetValue(form, value);
 
     private static Label GetLabel(Form1 form, string name) => (Label)Field(name).GetValue(form)!;
 
-    private static void RunOnStaThread(Action test)
+    internal static void RunOnStaThread(Action test)
     {
         ExceptionDispatchInfo? failure = null;
         var thread = new Thread(() =>
@@ -128,10 +128,11 @@ public sealed class ConnectionStatusIndicatorTests
         failure?.Throw();
     }
 
-    private sealed class FakeSession : ILocalRconSession
+    internal sealed class FakeSession : ILocalRconSession
     {
         public bool IsConnected { get; private set; } = true;
         public bool DropOnNextRequest { get; set; }
+        public Exception? RequestError { get; set; }
         public TaskCompletionSource? Gate { get; set; }
 
         public Task<ServerDetailsSnapshot> GetServerDetailsAsync(CancellationToken cancellationToken) =>
@@ -166,6 +167,11 @@ public sealed class ConnectionStatusIndicatorTests
             {
                 IsConnected = false;
                 throw new LocalRconConnectionException("The local RCON connection was lost while requesting server data.");
+            }
+
+            if (RequestError is not null)
+            {
+                throw RequestError;
             }
 
             return response;
