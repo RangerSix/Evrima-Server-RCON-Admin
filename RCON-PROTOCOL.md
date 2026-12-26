@@ -75,12 +75,32 @@ last chunk. Neither implies a complete response. These are not recordings or
 timing guarantees. The outgoing tests use short fixture replies, not a test of
 response reassembly. No game configuration or real server is needed.
 
+## Player replies: observations versus test hypotheses
+
+Sanitized summaries 01 and 02 recorded these layouts. The fixtures use
+invented content with matching byte counts, LF and comma counts, and endings.
+
+| Players | PlayerList | GetPlayerData |
+|---|---|---|
+| 0 | 12 bytes: `PlayerList\n\n` | 47 bytes: timestamp, `PlayerData\nPlayerDataEnd\n` |
+| 1 | 41 bytes: `PlayerList\n<id>,\n<name>,` | 470 bytes: timestamp, `PlayerData\n<row>\nPlayerDataEnd\n` |
+
+Both detail headers had a 22-byte prefix. None of the four responses had CR
+or NUL. Each observation ended on idle, not a proven protocol boundary.
+The inactive reader supports byte sequences; tests alone supply the candidate
+`\nPlayerDataEnd\n` delimiter. It is stripped before payload validation.
+Whether this line is always unique and final remains unverified.
+
+No PlayerList rule is derived: both samples have two LFs and a final comma
+could be internal to a name. Multiple players and comma names are synthetic
+parser cases only. The earlier `0x03` test is a separate artificial contract.
+
 ## Inactive framed transport
 
 The public session and factory still use the 2.1.0 library adapter. Only the
 internal constructor accepts an explicit framing contract. There is no runtime
 switch or default set of rules. `FramedRconTransportTests` supplies synthetic
-single-byte delimiters and per-command validators, not a server protocol claim.
+byte delimiters and per-command validators, not a server protocol claim.
 Missing command rules prevent transmission. Requests use raw opcodes, strict
 UTF-8 argument text and ASCII-only authentication in this experimental path.
 

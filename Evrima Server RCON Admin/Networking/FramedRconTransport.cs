@@ -5,7 +5,10 @@ using Command = TheIsleEvrimaRconClient.EvrimaRconCommand;
 
 namespace Evrima_Server_RCON_Admin.Networking;
 
-internal sealed record ReplyRule(byte Terminator, Func<string, bool> IsValid);
+internal sealed record ReplyRule(ReadOnlyMemory<byte> Terminator, Func<string, bool> IsValid)
+{
+    public ReplyRule(byte terminator, Func<string, bool> isValid) : this(new byte[] { terminator }, isValid) { }
+}
 
 internal sealed record RconFraming(ReplyRule Authentication, IReadOnlyDictionary<Command, ReplyRule> Commands);
 
@@ -74,6 +77,10 @@ internal sealed class FramedRconTransport(int port, string password, RconFraming
     // The session owns one absolute deadline for the exchange, never reset per read.
     internal static async Task<string> ReadFrameAsync(Stream stream, ReplyRule rule, CancellationToken token)
     {
+        if (rule.Terminator.IsEmpty)
+        {
+            throw new ArgumentException("A nonempty response boundary is required.", nameof(rule));
+        }
         using var payload = new MemoryStream();
         var buffer = new byte[8192];
         while (payload.Length < MaxFrameBytes)
@@ -85,18 +92,19 @@ internal sealed class FramedRconTransport(int port, string password, RconFraming
             {
                 throw new EndOfStreamException("Connection closed before the response boundary.");
             }
-            var end = Array.IndexOf(buffer, rule.Terminator, 0, count);
+            // A delimiter can begin in the previous read. Only rescan the possible overlap.
+            var start = Math.Max(0, (int)payload.Length - rule.Terminator.Length + 1);
+            payload.Write(buffer, 0, count);
+            var end = payload.GetBuffer().AsSpan(start, (int)payload.Length - start).IndexOf(rule.Terminator.Span);
             if (end < 0)
             {
-                payload.Write(buffer, 0, count);
                 continue;
             }
-            if (end != count - 1)
+            if (start + end + rule.Terminator.Length != payload.Length)
             {
                 throw new InvalidDataException("Unexpected bytes after the response boundary.");
             }
-            payload.Write(buffer, 0, end);
-            var reply = Text.GetString(payload.GetBuffer(), 0, (int)payload.Length);
+            var reply = Text.GetString(payload.GetBuffer(), 0, start + end);
             if (string.IsNullOrWhiteSpace(reply) || reply.Contains('\0') || !rule.IsValid(reply))
             {
                 throw new InvalidDataException("Response does not match the requested command.");

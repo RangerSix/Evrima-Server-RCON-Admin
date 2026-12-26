@@ -34,10 +34,10 @@ public sealed class FramedRconTransportTests
         public CancellationToken Token => _guard.Token;
         private NetworkStream Stream => _peer!.GetStream();
 
-        public Peer(int timeoutMs = 3000)
+        public Peer(int timeoutMs = 3000, RconFraming? framing = null)
         {
             _listener.Start();
-            Session = new(((IPEndPoint)_listener.LocalEndpoint).Port, "fixture", TimeSpan.FromMilliseconds(timeoutMs), Rules);
+            Session = new(((IPEndPoint)_listener.LocalEndpoint).Port, "fixture", TimeSpan.FromMilliseconds(timeoutMs), framing ?? Rules);
         }
 
         public async Task ConnectAsync(string acceptance = Accepted)
@@ -75,6 +75,82 @@ public sealed class FramedRconTransportTests
             _listener.Dispose();
             _guard.Dispose();
         }
+    }
+
+    // The final line was observed twice. Treating it as definitive is a test hypothesis.
+    private static readonly ReplyRule CandidateEnding = new(Encoding.ASCII.GetBytes(DataEnding),
+        s => s == DataHeader || s.StartsWith(DataHeader + "\nName: ", StringComparison.Ordinal));
+
+    private static readonly RconFraming CandidateRules = new(Rules.Authentication, new Dictionary<Command, ReplyRule>
+    {
+        [Command.ServerDetails] = Rules.Commands[Command.ServerDetails],
+        [Command.GetPlayerData] = CandidateEnding
+    });
+
+    [Fact]
+    public async Task SplitFinalLineAndConsecutivePlayerDataOnOneSocket()
+    {
+        await using var peer = new Peer(framing: CandidateRules);
+        await peer.ConnectAsync();
+        await Assert.ThrowsAsync<LocalRconCommandException>(() => peer.Session.GetPlayerListAsync(peer.Token));
+        var empty = peer.Session.GetPlayerDataAsync(peer.Token);
+        await peer.ExpectAsync([2, 0x77, 0]);
+        await peer.SendAsync(EmptyDetails);
+        Assert.Empty(await empty);
+
+        var single = peer.Session.GetPlayerDataAsync(peer.Token);
+        await peer.ExpectAsync([2, 0x77, 0]);
+        await peer.SendAsync(SingleDetails[..^8]);
+        await Task.Delay(40, peer.Token);
+        Assert.False(single.IsCompleted);
+        await peer.SendAsync(SingleDetails[^8..^1]);
+        await Task.Delay(40, peer.Token);
+        Assert.False(single.IsCompleted);
+        await peer.SendAsync("\n");
+        var player = Assert.Single(await single);
+        Assert.Equal(Id, player.PlayerId);
+        Assert.Equal("TestUser01", player.PlayerName);
+    }
+
+    private sealed class BytewiseStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            base.ReadAsync(buffer[..1], cancellationToken);
+    }
+
+    [Fact]
+    public async Task BytewiseReadsRequireStandaloneMarkerNotNameText()
+    {
+        var frame = SingleDetails.Replace("TestUser01", "PlayerDataEnd");
+        using var stream = new BytewiseStream(Encoding.ASCII.GetBytes(frame));
+        var payload = await FramedRconTransport.ReadFrameAsync(stream, CandidateEnding, CancellationToken.None);
+        Assert.Equal(frame[..^DataEnding.Length], payload);
+    }
+
+    [Fact]
+    public async Task EveryTruncatedPrefixIncludingMissingFinalLfIsIncomplete()
+    {
+        foreach (var frame in new[] { EmptyDetails, SingleDetails })
+        {
+            var bytes = Encoding.ASCII.GetBytes(frame);
+            for (var length = 0; length < bytes.Length; length++)
+            {
+                using var stream = new MemoryStream(bytes, 0, length);
+                await Assert.ThrowsAsync<EndOfStreamException>(() =>
+                    FramedRconTransport.ReadFrameAsync(stream, CandidateEnding, CancellationToken.None));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("extra")]
+    [InlineData(EmptyDetails)]
+    public async Task ExtraBytesInSameReadAfterFinalLineAreRejected(string suffix)
+    {
+        using var stream = new MemoryStream(Encoding.ASCII.GetBytes(SingleDetails + suffix));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            FramedRconTransport.ReadFrameAsync(stream, CandidateEnding, CancellationToken.None));
     }
 
     [Theory]
