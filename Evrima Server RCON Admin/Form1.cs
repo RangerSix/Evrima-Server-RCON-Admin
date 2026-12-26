@@ -1546,19 +1546,21 @@ public partial class Form1 : Form
 
     private void UpdateDashboardConnectionStatus()
     {
+        var connected = _activeSession?.IsConnected == true;
+        // The sidebar exists on every page. Without a session, the connection screen keeps its own text.
+        if (_activeSession is not null && _sidebarConnectionStatus is not null)
+        {
+            _sidebarConnectionStatus.Text = connected ? "●  CONNECTED" : "●  DISCONNECTED";
+            _sidebarConnectionStatus.ForeColor = connected ? AppTheme.Accent : AppTheme.Error;
+        }
+
         if (_dashboardConnectionStatus is null)
         {
             return;
         }
 
-        var connected = _activeSession?.IsConnected == true;
         _dashboardConnectionStatus.Text = connected ? "Connected" : "Disconnected";
         _dashboardConnectionStatus.ForeColor = connected ? AppTheme.Accent : AppTheme.Error;
-        if (_sidebarConnectionStatus is not null)
-        {
-            _sidebarConnectionStatus.Text = connected ? "●  CONNECTED" : "●  DISCONNECTED";
-            _sidebarConnectionStatus.ForeColor = connected ? AppTheme.Accent : AppTheme.Error;
-        }
         _dashboardPortStatus!.Text = _configuredPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
