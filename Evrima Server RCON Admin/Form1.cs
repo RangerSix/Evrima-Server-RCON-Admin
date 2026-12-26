@@ -623,7 +623,7 @@ public partial class Form1 : Form
             SetWhitelistStatus(WhitelistStatus.Unavailable);
             var error = exception is ArgumentException or InvalidOperationException ? exception.Message : GetQueryError(exception, action);
             SetWhitelistStatusDetails($"{action} was not confirmed. {error}", AppTheme.Error);
-            var response = exception is ArgumentException or InvalidOperationException ? "No RCON command was sent." : "No confirming response received.";
+            var response = exception is ArgumentException or InvalidOperationException or LocalRconCommandNotSentException ? "No RCON command was sent." : "No confirming response received.";
             AppendWhitelistActivity(action, null, response, error);
         }
         finally
@@ -1461,6 +1461,7 @@ public partial class Form1 : Form
     {
         return exception switch
         {
+            LocalRconCommandNotSentException => $"Unavailable: the {subject} request was not sent because the connection was busy. Try again.",
             LocalRconTimeoutException => $"Unavailable: the {subject} request timed out.",
             LocalRconCommandException or NotSupportedException => $"Unavailable: the server does not provide a valid {subject} response.",
             LocalRconConnectionException => $"Unavailable: {exception.Message}",

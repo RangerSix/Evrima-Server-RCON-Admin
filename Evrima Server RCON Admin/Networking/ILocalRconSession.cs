@@ -37,6 +37,9 @@ public sealed class LocalRconConnectionException(string message) : Exception(mes
 
 public sealed class LocalRconAuthenticationException(string message) : Exception(message);
 
-public sealed class LocalRconTimeoutException(string message) : Exception(message);
+public class LocalRconTimeoutException(string message) : Exception(message);
+
+// The command was never sent, so it has not run and will not run later.
+public sealed class LocalRconCommandNotSentException(string message) : LocalRconTimeoutException(message);
 
 public sealed class LocalRconCommandException(string message) : Exception(message);

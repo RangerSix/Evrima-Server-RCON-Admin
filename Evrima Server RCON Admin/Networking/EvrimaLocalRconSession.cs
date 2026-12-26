@@ -228,13 +228,16 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
             throw new LocalRconConnectionException("The local RCON session is disconnected. Reconnect before refreshing server data.");
         }
 
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(_timeout);
-        var lockTaken = false;
+        // Nothing has been sent while waiting here, so giving up or cancelling leaves the session connected.
+        if (!await _commandLock.WaitAsync(_timeout, cancellationToken).ConfigureAwait(false))
+        {
+            throw new LocalRconCommandNotSentException($"The {command} request was not sent because earlier requests did not finish within {(int)_timeout.TotalSeconds} seconds.");
+        }
+
         try
         {
-            await _commandLock.WaitAsync(timeoutSource.Token).ConfigureAwait(false);
-            lockTaken = true;
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(_timeout);
             if (!IsConnected)
             {
                 throw new LocalRconConnectionException("The local RCON session disconnected before the command could be sent.");
@@ -281,10 +284,7 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
         }
         finally
         {
-            if (lockTaken)
-            {
-                _commandLock.Release();
-            }
+            _commandLock.Release();
         }
     }
 
