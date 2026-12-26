@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Sockets;
 using Evrima_Server_RCON_Admin.Models;
 using Evrima_Server_RCON_Admin.Utilities;
@@ -17,18 +16,21 @@ public sealed class EvrimaLocalRconSessionFactory : ILocalRconSessionFactory
 public sealed class EvrimaLocalRconSession : ILocalRconSession
 {
     public const string HostAddress = "127.0.0.1";
-    private static readonly IPAddress LocalHost = IPAddress.Parse(HostAddress);
     private readonly int _port;
     private readonly TimeSpan _timeout;
     private readonly SemaphoreSlim _commandLock = new(1, 1);
-    private EvrimaRconClientConfiguration? _configuration;
-    private EvrimaRconClient? _client;
+    private IRconTransport? _client;
     private bool _isAuthenticated;
     private bool _disposed;
 
     public bool IsConnected => !_disposed && _isAuthenticated && _client?.IsConnected == true;
 
     public EvrimaLocalRconSession(int port, string password, TimeSpan timeout)
+        : this(port, password, timeout, null)
+    {
+    }
+
+    internal EvrimaLocalRconSession(int port, string password, TimeSpan timeout, RconFraming? framing)
     {
         if (!LocalRconPortValidator.IsValid(port))
         {
@@ -47,8 +49,9 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
 
         _port = port;
         _timeout = timeout;
-        _configuration = new EvrimaRconClientConfiguration(LocalHost, port, password, (int)timeout.TotalMilliseconds);
-        _client = new EvrimaRconClient(_configuration);
+        _client = framing is null
+            ? new LibraryRconTransport(port, password, timeout)
+            : new FramedRconTransport(port, password, framing);
     }
 
     public async Task ConnectAndVerifyAsync(CancellationToken cancellationToken)
@@ -59,19 +62,13 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
 
         try
         {
-            using (var probe = new TcpClient())
-            {
-                await probe.ConnectAsync(LocalHost, _port, timeoutSource.Token).ConfigureAwait(false);
-            }
-
-            var connected = await _client!.ConnectAsync().WaitAsync(timeoutSource.Token).ConfigureAwait(false);
+            var connected = await _client!.ConnectAsync(timeoutSource.Token).ConfigureAwait(false);
             if (!connected)
             {
                 throw new LocalRconAuthenticationException("RCON authentication was rejected or the server closed the handshake. Check the RCON password and server configuration.");
             }
 
-            var serverDetails = await _client.SendCommandAsync(EvrimaRconCommand.ServerDetails)
-                .WaitAsync(timeoutSource.Token)
+            var serverDetails = await _client.SendCommandAsync(EvrimaRconCommand.ServerDetails, string.Empty, timeoutSource.Token)
                 .ConfigureAwait(false);
 
             EvrimaRconResponseParser.ParseServerDetails(serverDetails);
@@ -243,8 +240,7 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
                 throw new LocalRconConnectionException("The local RCON session disconnected before the command could be sent.");
             }
 
-            var response = await _client!.SendCommandAsync(command, argument)
-                .WaitAsync(timeoutSource.Token)
+            var response = await _client!.SendCommandAsync(command, argument, timeoutSource.Token)
                 .ConfigureAwait(false);
             try
             {
@@ -300,10 +296,5 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
         _isAuthenticated = false;
         _client?.Dispose();
         _client = null;
-        if (_configuration is not null)
-        {
-            _configuration.Password = string.Empty;
-            _configuration = null;
-        }
     }
 }

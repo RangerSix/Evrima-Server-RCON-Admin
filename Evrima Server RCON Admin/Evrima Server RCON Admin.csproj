@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="EvrimaServerRconAdmin.Tests" />
     <PackageReference Include="TheIsleEvrimaRconClient" Version="2.1.0" />
   </ItemGroup>
 
