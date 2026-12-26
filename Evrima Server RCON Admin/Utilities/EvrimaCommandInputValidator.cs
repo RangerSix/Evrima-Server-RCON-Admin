@@ -51,7 +51,33 @@ public static class EvrimaCommandInputValidator
             return false;
         }
 
+        if (!TryValidatePlayerTarget(player, out error))
+        {
+            return false;
+        }
+
         return TryValidatePlayerAdministration(player.PlayerId, reason, out normalizedReason, out error);
+    }
+
+    public static bool IsPlayerId(string value) => value.Length == 17 && value.All(char.IsAsciiDigit);
+
+    // Gate for actions aimed at a listed player: Kick, Ban and direct messages.
+    public static bool TryValidatePlayerTarget(ServerPlayer player, out string error)
+    {
+        if (!player.IsIdentityResolved)
+        {
+            error = "This player's name and identifier could not be matched reliably, so Kick, Ban and direct messages are disabled.";
+            return false;
+        }
+
+        if (!IsPlayerId(player.PlayerId.Trim()))
+        {
+            error = "The selected player does not have a valid identifier.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
     }
 
     public static bool TryValidatePlayerAdministration(string? playerId, string? reason, out string normalizedReason, out string error)

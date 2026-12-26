@@ -50,6 +50,7 @@ public partial class Form1 : Form
     private Button? _saveServerButton;
     private Button? _wipeCorpsesButton;
     private readonly List<ServerPlayer> _knownPlayers = [];
+    private bool _messagingCommandInProgress;
     private readonly List<string> _activityHistory = [];
     private TableLayoutPanel? _serverDetailsTable;
     private DataGridView? _playerGrid;
@@ -342,7 +343,7 @@ public partial class Form1 : Form
         var directLayout = CreateContentLayout(6);
         directPanel.Controls.Add(directLayout);
         directLayout.Controls.Add(CreateFieldLabel("Recipient (from current player list)"), 0, 0);
-        _messageRecipientPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, DataSource = _knownPlayers.ToList(), DisplayMember = nameof(ServerPlayer.PlayerName), ValueMember = nameof(ServerPlayer.PlayerId) };
+        _messageRecipientPicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, DataSource = _knownPlayers.ToList(), DisplayMember = nameof(ServerPlayer.DisplayName), ValueMember = nameof(ServerPlayer.PlayerId) };
         _messageRecipientPicker.BackColor = AppTheme.Sidebar;
         _messageRecipientPicker.ForeColor = AppTheme.PrimaryText;
         _messageRecipientPicker.Font = AppTheme.BodyFont;
@@ -356,6 +357,7 @@ public partial class Form1 : Form
         _messagingDirectButton = CreateButton("Send Direct Message", 205);
         _messagingDirectButton.Click += async (_, _) => await SendDirectMessageAsync();
         directLayout.Controls.Add(_messagingDirectButton, 0, 4);
+        _messageRecipientPicker.SelectedIndexChanged += (_, _) => UpdateDirectMessageButton();
         var recipientRefresh = CreateSecondaryButton("Refresh recipients", 170);
         recipientRefresh.Click += async (_, _) => await RefreshRecipientsAsync();
         directLayout.Controls.Add(recipientRefresh, 0, 5);
@@ -366,6 +368,7 @@ public partial class Form1 : Form
         _activityOutput = CreateActivityOutput();
         _activityOutput.Text = string.Join(Environment.NewLine, _activityHistory);
         layout.Controls.Add(_activityOutput, 0, 5);
+        UpdateDirectMessageButton();
         UpdateDashboardConnectionStatus();
     }
 
@@ -946,6 +949,12 @@ public partial class Form1 : Form
     private async Task RefreshRecipientsAsync()
     {
         var session = _activeSession;
+        _knownPlayers.Clear();
+        if (_messageRecipientPicker is not null)
+        {
+            _messageRecipientPicker.DataSource = null;
+            UpdateDirectMessageButton();
+        }
         if (session is null || !session.IsConnected)
         {
             SetPageStatus("Disconnected. Reconnect before retrieving recipients.", AppTheme.Error);
@@ -959,18 +968,46 @@ public partial class Form1 : Form
             {
                 return;
             }
+
+            // A lone player is unambiguous. Otherwise names need confirming against GetPlayerData, which pairs each with its identifier.
+            if (players.Any(player => !player.IsIdentityResolved))
+            {
+                try
+                {
+                    var details = await session.GetPlayerDataAsync(CancellationToken.None);
+                    if (session != _activeSession)
+                    {
+                        return;
+                    }
+                    players = PlayerListDisplayData.MergeDetails(players, details);
+                }
+                catch (Exception ex) when (IsRconQueryException(ex))
+                {
+                    if (session != _activeSession)
+                    {
+                        return;
+                    }
+                    players = PlayerListDisplayData.MergeDetails(players, []);
+                }
+            }
+
             _knownPlayers.Clear();
-            _knownPlayers.AddRange(players);
+            // Show the identifier when a name alone would not say which player is selected.
+            _knownPlayers.AddRange(players.Select(player => player with { ShowIdentifier = players.Count(other => other.PlayerName == player.PlayerName) > 1 }));
             if (_messageRecipientPicker is not null)
             {
                 _messageRecipientPicker.DataSource = null;
                 _messageRecipientPicker.DataSource = _knownPlayers.ToList();
-                _messageRecipientPicker.DisplayMember = nameof(ServerPlayer.PlayerName);
+                _messageRecipientPicker.DisplayMember = nameof(ServerPlayer.DisplayName);
                 _messageRecipientPicker.ValueMember = nameof(ServerPlayer.PlayerId);
+                UpdateDirectMessageButton();
             }
             _lastSuccessfulCommunication = DateTimeOffset.Now;
             UpdateLastCommunicationLabel();
-            SetPageStatus(players.Count == 0 ? "No connected players were returned by the server." : $"Loaded {players.Count} recipient(s) from the current player list.", AppTheme.SecondaryText);
+            var unresolved = DescribeUnresolved(players);
+            SetPageStatus(
+                players.Count == 0 ? "No connected players were returned by the server." : $"Loaded {players.Count} recipient(s) from the current player list.{unresolved}",
+                unresolved.Length == 0 ? AppTheme.SecondaryText : AppTheme.Warning);
         }
         catch (Exception ex) when (IsRconQueryException(ex))
         {
@@ -1013,6 +1050,11 @@ public partial class Form1 : Form
             SetPageStatus("Refresh the player list and select a recipient first.", AppTheme.Warning);
             return;
         }
+        if (!EvrimaCommandInputValidator.TryValidatePlayerTarget(recipient, out var targetError))
+        {
+            SetPageStatus(targetError, AppTheme.Warning);
+            return;
+        }
         if (_directMessageInput is null)
         {
             SetPageStatus("Enter a valid direct message.", AppTheme.Warning);
@@ -1036,8 +1078,9 @@ public partial class Form1 : Form
             return;
         }
 
+        _messagingCommandInProgress = true;
         if (_messagingAnnouncementButton is not null) _messagingAnnouncementButton.Enabled = false;
-        if (_messagingDirectButton is not null) _messagingDirectButton.Enabled = false;
+        UpdateDirectMessageButton();
         try
         {
             var response = await operation();
@@ -1052,11 +1095,28 @@ public partial class Form1 : Form
         }
         finally
         {
+            _messagingCommandInProgress = false;
             if (_messagingAnnouncementButton is not null) _messagingAnnouncementButton.Enabled = true;
-            if (_messagingDirectButton is not null) _messagingDirectButton.Enabled = true;
+            UpdateDirectMessageButton();
             UpdateLastCommunicationLabel();
             UpdateDashboardConnectionStatus();
         }
+    }
+
+    private void UpdateDirectMessageButton()
+    {
+        if (_messagingDirectButton is not null)
+        {
+            _messagingDirectButton.Enabled = !_messagingCommandInProgress && _activeSession?.IsConnected == true &&
+                _messageRecipientPicker?.SelectedItem is ServerPlayer recipient &&
+                EvrimaCommandInputValidator.TryValidatePlayerTarget(recipient, out _);
+        }
+    }
+
+    private static string DescribeUnresolved(IReadOnlyList<ServerPlayer> players)
+    {
+        var count = players.Count(player => !player.IsIdentityResolved);
+        return count == 0 ? string.Empty : $" {count} could not be matched to a name reliably; Kick, Ban and direct messages are disabled for them.";
     }
 
     private async Task RefreshServerControlsAsync()
@@ -1416,7 +1476,8 @@ public partial class Form1 : Form
             _lastSuccessfulCommunication = DateTimeOffset.Now;
             if (_currentDashboardPage == "Players" && _playerGrid is not null && _playersResultStatus is not null)
             {
-                _playerGrid.DataSource = new BindingSource { DataSource = players.ToList() };
+                // Kick and Ban stay disabled until the names have been checked against the detailed data.
+                _playerGrid.DataSource = new BindingSource { DataSource = players.Select(player => player with { IsIdentityResolved = false }).ToList() };
                 _playerGrid.ClearSelection();
                 _playersResultStatus.Text = players.Count == 0
                     ? "No players are currently connected."
@@ -1451,12 +1512,13 @@ public partial class Form1 : Form
             {
                 _playerGrid.DataSource = new BindingSource { DataSource = displayPlayers.ToList() };
                 _playerGrid.ClearSelection();
+                var unresolved = DescribeUnresolved(displayPlayers);
                 _playersResultStatus.Text = players.Count == 0
                     ? "No players are currently connected."
                     : detailError is null
-                        ? $"{players.Count} player(s) connected. Detailed data is shown where returned by the server."
-                        : $"{players.Count} player(s) connected. {detailError}";
-                _playersResultStatus.ForeColor = detailError is null ? AppTheme.PrimaryText : AppTheme.Warning;
+                        ? $"{players.Count} player(s) connected. Detailed data is shown where returned by the server.{unresolved}"
+                        : $"{players.Count} player(s) connected. {detailError}{unresolved}";
+                _playersResultStatus.ForeColor = detailError is null && unresolved.Length == 0 ? AppTheme.PrimaryText : AppTheme.Warning;
             }
         }
         catch (Exception ex) when (IsRconQueryException(ex))
@@ -1906,6 +1968,7 @@ public partial class Form1 : Form
     {
         var session = _activeSession;
         _activeSession = null;
+        _knownPlayers.Clear();
         _playerAdministrationService = null;
         _whitelistManagementService = null;
         SetWhitelistStatus(WhitelistStatus.Unavailable);

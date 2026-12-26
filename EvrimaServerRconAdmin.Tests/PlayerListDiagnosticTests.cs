@@ -9,7 +9,7 @@ public sealed class PlayerListDiagnosticTests
     [Fact]
     public void ParsePlayerList_PreservesIdentifiersFromExistingTwoRowResponseShape()
     {
-        const string response = "[2026.04.01-00.00.00] PlayerList\nEOS-123,76561190000000001\nFirst Player,Second Player";
+        const string response = "[2026.04.01-00.00.00] PlayerList\n76561190000000001,76561190000000002,\nFirst Player,Second Player,";
 
         var players = EvrimaRconResponseParser.ParsePlayerList(response);
 
@@ -17,12 +17,12 @@ public sealed class PlayerListDiagnosticTests
             players,
             first =>
             {
-                Assert.Equal("EOS-123", first.PlayerId);
+                Assert.Equal("76561190000000001", first.PlayerId);
                 Assert.Equal("First Player", first.PlayerName);
             },
             second =>
             {
-                Assert.Equal("76561190000000001", second.PlayerId);
+                Assert.Equal("76561190000000002", second.PlayerId);
                 Assert.Equal("Second Player", second.PlayerName);
             });
     }
@@ -41,19 +41,26 @@ public sealed class PlayerListDiagnosticTests
     [Fact]
     public void ParsePlayerList_PairsMultiplePlayersAcrossSeparateRows()
     {
-        const string response = "PlayerList\nEOS-FICTIONAL-1,EOS-FICTIONAL-2,\nFirstExample,SecondExample,\n";
+        const string response = "PlayerList\n76561190000000001,76561190000000002,\nFirstExample,SecondExample,\n";
 
         Assert.Equal(
-            [("EOS-FICTIONAL-1", "FirstExample"), ("EOS-FICTIONAL-2", "SecondExample")],
+            [("76561190000000001", "FirstExample"), ("76561190000000002", "SecondExample")],
             EvrimaRconResponseParser.ParsePlayerList(response).Select(player => (player.PlayerId, player.PlayerName)));
     }
 
-    [Theory]
-    [InlineData("PlayerList\nEOS-FICTIONAL-1,,\nExamplePlayer,\n")]
-    [InlineData("PlayerList\nEOS-FICTIONAL-1,EOS-FICTIONAL-2,\nExamplePlayer,\n")]
-    public void ParsePlayerList_RejectsIncompleteSeparateRows(string response)
+    [Fact]
+    public void ParsePlayerList_RejectsEmptyIdentifierField()
     {
-        Assert.Throws<FormatException>(() => EvrimaRconResponseParser.ParsePlayerList(response));
+        Assert.Throws<FormatException>(() => EvrimaRconResponseParser.ParsePlayerList("PlayerList\n76561190000000001,,\nExamplePlayer,\n"));
+    }
+
+    [Fact]
+    public void ParsePlayerList_LeavesIdentitiesUnresolvedWhenNamesAreMissing()
+    {
+        var players = EvrimaRconResponseParser.ParsePlayerList("PlayerList\n76561190000000001,76561190000000002,\nExamplePlayer,\n");
+
+        Assert.Equal(2, players.Count);
+        Assert.All(players, player => Assert.False(player.IsIdentityResolved));
     }
 
     [Fact]
@@ -67,30 +74,19 @@ public sealed class PlayerListDiagnosticTests
     }
 
     [Fact]
-    public void ParsePlayerList_ParsesMultiplePlayerPairs()
+    public void ParsePlayerList_RejectsSeveralPairsOnOneLine()
     {
-        const string response = "PlayerList76561190000000000,ExamplePlayer,EOS-FICTIONAL-2,SecondExample,";
+        const string response = "PlayerList76561190000000000,ExamplePlayer,76561190000000002,SecondExample,";
 
-        Assert.Collection(
-            EvrimaRconResponseParser.ParsePlayerList(response),
-            first =>
-            {
-                Assert.Equal("76561190000000000", first.PlayerId);
-                Assert.Equal("ExamplePlayer", first.PlayerName);
-            },
-            second =>
-            {
-                Assert.Equal("EOS-FICTIONAL-2", second.PlayerId);
-                Assert.Equal("SecondExample", second.PlayerName);
-            });
+        Assert.Throws<FormatException>(() => EvrimaRconResponseParser.ParsePlayerList(response));
     }
 
     [Fact]
     public void ParsePlayerList_IgnoresOnlyTheTrailingEmptyField()
     {
-        var player = Assert.Single(EvrimaRconResponseParser.ParsePlayerList("PlayerListEOS-FICTIONAL-1,ExamplePlayer,"));
+        var player = Assert.Single(EvrimaRconResponseParser.ParsePlayerList("PlayerList76561190000000001,ExamplePlayer,"));
 
-        Assert.Equal("EOS-FICTIONAL-1", player.PlayerId);
+        Assert.Equal("76561190000000001", player.PlayerId);
         Assert.Equal("ExamplePlayer", player.PlayerName);
     }
 
@@ -141,14 +137,15 @@ public sealed class PlayerListDiagnosticTests
     }
 
     [Fact]
-    public void MergePlayerDetails_EnrichesMatchingPlayersWithoutReplacingNamesOrIdentifiers()
+    public void MergePlayerDetails_EnrichesMatchingPlayers()
     {
-        var player = new ServerPlayer("EOS-123", "ConnectedPlayer");
-        var details = new ServerPlayer("eos-123", "Different detail name", Dinosaur: "Ceratosaurus", Growth: 0.5);
+        var player = new ServerPlayer("76561190000000001", "ConnectedPlayer");
+        var details = new ServerPlayer("76561190000000001", "ConnectedPlayer", Dinosaur: "Ceratosaurus", Growth: 0.5);
 
         var result = Assert.Single(PlayerListDisplayData.MergeDetails([player], [details]));
 
-        Assert.Equal("EOS-123", result.PlayerId);
+        Assert.True(result.IsIdentityResolved);
+        Assert.Equal("76561190000000001", result.PlayerId);
         Assert.Equal("ConnectedPlayer", result.PlayerName);
         Assert.Equal("Ceratosaurus", result.Dinosaur);
         Assert.Equal(0.5, result.Growth);

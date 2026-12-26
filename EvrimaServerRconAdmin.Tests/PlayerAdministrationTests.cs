@@ -31,7 +31,7 @@ public sealed class PlayerAdministrationTests
     public void Validation_TrimsValidIdentifierAndReason()
     {
         Assert.True(EvrimaCommandInputValidator.TryValidatePlayerAdministration(
-            new ServerPlayer("  EOS-123  ", "TestPlayer"), "  rule violation  ", out var normalizedReason, out var error));
+            new ServerPlayer("  76561190000000001  ", "TestPlayer"), "  rule violation  ", out var normalizedReason, out var error));
         Assert.Equal("rule violation", normalizedReason);
         Assert.Empty(error);
     }
@@ -72,7 +72,7 @@ public sealed class PlayerAdministrationTests
     [Fact]
     public void ParsePlayerData_LeavesUnavailableFieldsEmpty()
     {
-        var player = Assert.Single(EvrimaRconResponseParser.ParsePlayerData("Name: TestPlayer, PlayerID: EOS-123, Class: Ceratosaurus"));
+        var player = Assert.Single(EvrimaRconResponseParser.ParsePlayerData("Name: TestPlayer, PlayerID: 76561190000000001, Class: Ceratosaurus"));
         Assert.Null(player.Growth);
         Assert.Null(player.Health);
         Assert.Null(player.Stamina);

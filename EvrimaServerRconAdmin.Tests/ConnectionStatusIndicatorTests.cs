@@ -140,6 +140,8 @@ public sealed class ConnectionStatusIndicatorTests
         public Exception? RequestError { get; set; }
         public TaskCompletionSource? Gate { get; set; }
         public List<ServerPlayer> Players { get; } = [];
+        public List<ServerPlayer>? PlayerData { get; set; }
+        public List<string> DirectMessageRecipients { get; } = [];
         public int RequestCount { get; private set; }
         private bool _disposed;
 
@@ -150,13 +152,18 @@ public sealed class ConnectionStatusIndicatorTests
             RespondAsync<IReadOnlyList<ServerPlayer>>(Players.ToList());
 
         public Task<IReadOnlyList<ServerPlayer>> GetPlayerDataAsync(CancellationToken cancellationToken) =>
-            RespondAsync<IReadOnlyList<ServerPlayer>>(Players.ToList());
+            RespondAsync<IReadOnlyList<ServerPlayer>>((PlayerData ?? Players).ToList());
 
         public Task ConnectAndVerifyAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> KickPlayerAsync(string playerId, string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> BanPlayerAsync(string playerId, string reason, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> AnnounceAsync(string message, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<string> SendDirectMessageAsync(string player, string message, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<string> SendDirectMessageAsync(string player, string message, CancellationToken cancellationToken)
+        {
+            DirectMessageRecipients.Add(player);
+            return RespondAsync("sent");
+        }
+
         public Task<string> SaveServerAsync(string? saveName, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> WipeCorpsesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string> ToggleWhitelistAsync(bool enabled, CancellationToken cancellationToken) => throw new NotSupportedException();

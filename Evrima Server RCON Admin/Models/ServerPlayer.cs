@@ -7,8 +7,18 @@ public sealed record ServerPlayer(
     double? Growth = null,
     double? Health = null,
     double? Stamina = null,
-    string? Location = null)
+    string? Location = null,
+    bool IsIdentityResolved = true,
+    bool ShowIdentifier = false)
 {
+    public const string UnresolvedName = "(unresolved)";
+
+    // For entries whose name could not be tied to this identifier with certainty.
+    public static ServerPlayer Unresolved(string playerId) => new(playerId, UnresolvedName, IsIdentityResolved: false);
+
+    public string DisplayName => !IsIdentityResolved ? $"{UnresolvedName} {PlayerId}"
+        : ShowIdentifier ? $"{PlayerName} ({PlayerId})"
+        : PlayerName;
     public string GrowthDisplay => FormatPercent(Growth);
     public string HealthDisplay => FormatPercent(Health);
     public string StaminaDisplay => FormatPercent(Stamina);

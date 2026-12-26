@@ -6,6 +6,9 @@ namespace Evrima_Server_RCON_Admin.Utilities;
 
 public static class EvrimaRconResponseParser
 {
+    // The RCON library makes a single read of this size, so a response this long may be cut off.
+    private const int LibraryReadLimit = 4096;
+
     private static readonly Regex ServerDetailFieldPattern = new(
         @"(?:^|,\s*)(?<key>[A-Za-z][A-Za-z0-9]*):\s*(?<value>.*?)(?=,\s*[A-Za-z][A-Za-z0-9]*:\s*|$)",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
@@ -86,37 +89,51 @@ public static class EvrimaRconResponseParser
 
         if (lines.Count == 1)
         {
-            var fields = SplitCsvRow(RemoveTrailingComma(lines[0]));
-            if (fields.Any(field =>
-                field.StartsWith("Name:", StringComparison.OrdinalIgnoreCase) ||
-                field.StartsWith("PlayerID:", StringComparison.OrdinalIgnoreCase)))
+            // Only a single pair is safe on one line: with more, a comma in a name shifts every later pair.
+            var row = lines[0].Trim();
+            var fields = SplitRow(row);
+            if (!row.EndsWith(',') || fields.Length != 2 || !EvrimaCommandInputValidator.IsPlayerId(fields[0]) ||
+                fields[1].Length == 0 || EvrimaCommandInputValidator.IsPlayerId(fields[1]))
             {
-                throw new FormatException("The server returned a structured PlayerList row instead of positional ID/name pairs.");
+                throw new FormatException("The server returned a PlayerList line that cannot be read as one unambiguous ID/name pair.");
             }
 
-            if (fields.Count == 0 || fields.Count % 2 != 0)
-            {
-                throw new FormatException("The server returned an incomplete PlayerList ID/name pair.");
-            }
-
-            return Enumerable.Range(0, fields.Count / 2)
-                .Select(index => new ServerPlayer(fields[index * 2], fields[index * 2 + 1]))
-                .ToArray();
+            return [new ServerPlayer(fields[0], fields[1])];
         }
 
         if (lines.Count != 2)
         {
-            throw new FormatException("The server returned an invalid PlayerList response. Expected player ID/name pairs or separate ID and name rows.");
+            throw new FormatException("The server returned an invalid PlayerList response. Expected separate ID and name rows.");
         }
 
-        var playerIds = SplitCsvRow(RemoveTrailingComma(lines[0]));
-        var playerNames = SplitCsvRow(RemoveTrailingComma(lines[1]));
-        if (playerIds.Count != playerNames.Count)
+        var playerIds = SplitRow(lines[0]);
+        if (!playerIds.All(EvrimaCommandInputValidator.IsPlayerId))
         {
-            throw new FormatException("The server returned different numbers of player IDs and names.");
+            throw new FormatException("The server returned a player identifier that is not 17 digits.");
         }
 
-        return playerIds.Select((id, index) => new ServerPlayer(id, playerNames[index])).ToArray();
+        if (playerIds.Distinct(StringComparer.Ordinal).Count() != playerIds.Length)
+        {
+            throw new FormatException("The server returned a duplicate player identifier.");
+        }
+
+        var nameRow = lines[1].Trim();
+        if (playerIds.Length == 1)
+        {
+            // With one identifier the whole row is that player's name, commas included.
+            // A row without its closing comma may have been cut off.
+            var name = RemoveTrailingComma(nameRow).Trim();
+            return [name.Length == 0 || !nameRow.EndsWith(',') ? ServerPlayer.Unresolved(playerIds[0]) : new ServerPlayer(playerIds[0], name)];
+        }
+
+        // With several players, position only suggests a name. Every entry stays unresolved until
+        // PlayerListDisplayData.MergeDetails confirms it against GetPlayerData.
+        var names = SplitRow(nameRow);
+        var namesMatch = response.Length < LibraryReadLimit && nameRow.EndsWith(',') &&
+            names.Length == playerIds.Length && names.All(name => name.Length > 0);
+        return playerIds.Select((id, index) => namesMatch
+            ? new ServerPlayer(id, names[index], IsIdentityResolved: false)
+            : ServerPlayer.Unresolved(id)).ToArray();
     }
 
     public static IReadOnlyList<ServerPlayer> ParsePlayerData(string response)
@@ -133,18 +150,32 @@ public static class EvrimaRconResponseParser
         }
 
         var players = new List<ServerPlayer>();
-        foreach (var rawLine in response.Split('\n'))
+        var playerIds = new HashSet<string>(StringComparer.Ordinal);
+        var lines = response.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+        if (response.Length >= LibraryReadLimit && lines.Count > 0)
         {
-            var line = rawLine.Trim();
-            if (line.Length == 0 || line.StartsWith("[", StringComparison.Ordinal) ||
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("[", StringComparison.Ordinal) ||
                 line.Equals("PlayerData", StringComparison.OrdinalIgnoreCase) ||
                 line.Equals("PlayerDataEnd", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
+            // Names may contain commas or brackets. The server writes no free text after the
+            // identifier, so the last PlayerID marker is the real one.
+            var idMarker = line.LastIndexOf(", PlayerID:", StringComparison.OrdinalIgnoreCase);
+            if (!line.StartsWith("Name:", StringComparison.OrdinalIgnoreCase) || idMarker < 0)
+            {
+                throw new FormatException("The server returned an invalid GetPlayerData player row.");
+            }
+
             var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var field in SplitPlayerDataFields(line))
+            foreach (var field in SplitPlayerDataFields(line[(idMarker + 2)..]))
             {
                 var separator = field.IndexOf(':');
                 if (separator > 0)
@@ -153,16 +184,16 @@ public static class EvrimaRconResponseParser
                 }
             }
 
-            if (fields.Count == 0)
+            var name = line["Name:".Length..idMarker].Trim();
+            var playerId = GetPlayerDataField(fields, "PlayerID");
+            if (name.Length == 0 || playerId is null || !EvrimaCommandInputValidator.IsPlayerId(playerId))
             {
-                throw new FormatException("The server returned an invalid GetPlayerData player row.");
+                throw new FormatException("A GetPlayerData player row did not include a name and a 17-digit identifier.");
             }
 
-            var name = GetPlayerDataField(fields, "Name");
-            var playerId = GetPlayerDataField(fields, "PlayerID");
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(playerId))
+            if (!playerIds.Add(playerId))
             {
-                throw new FormatException("A GetPlayerData player row did not include a name and identifier.");
+                throw new FormatException("The server returned a duplicate player identifier in GetPlayerData.");
             }
 
             players.Add(new ServerPlayer(
@@ -256,19 +287,8 @@ public static class EvrimaRconResponseParser
         return trimmed.EndsWith(',') ? trimmed[..^1] : trimmed;
     }
 
-    private static List<string> SplitCsvRow(string row)
+    private static string[] SplitRow(string row)
     {
-        if (string.IsNullOrWhiteSpace(row))
-        {
-            return [];
-        }
-
-        var values = row.Split(',').Select(value => value.Trim()).ToList();
-        if (values.Any(string.IsNullOrWhiteSpace))
-        {
-            throw new FormatException("The server returned an empty player ID or name field.");
-        }
-
-        return values;
+        return RemoveTrailingComma(row).Split(',').Select(value => value.Trim()).ToArray();
     }
 }

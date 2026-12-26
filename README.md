@@ -25,7 +25,11 @@ rented hosting unless you can run Windows programs on the server machine itself.
 - **Dashboard:** server details and player count.
 - **Players:** connected player names and identifiers, extra details when the
   server provides them (dinosaur, growth, health, stamina, location), and Kick
-  and Ban actions with confirmation.
+  and Ban actions with confirmation. With more than one player connected, a
+  name is only trusted once the server's detailed player data confirms it for
+  that identifier. Unconfirmed entries show as `(unresolved)` and Kick, Ban and
+	direct messages are disabled for them. Refreshing recipients or disconnecting
+  clears the previous recipient list so stale selections cannot be reused.
 - **Messaging:** server-wide announcements and direct messages.
 - **Server Controls:** save server data and wipe corpses.
 - **Whitelist:** view status, enable or disable the whitelist, and add or remove
