@@ -95,6 +95,44 @@ No PlayerList rule is derived: both samples have two LFs and a final comma
 could be internal to a name. Multiple players and comma names are synthetic
 parser cases only. The earlier `0x03` test is a separate artificial contract.
 
+## Standalone GetPlayerData diagnostic
+
+`dotnet test Diagnostics\PlayerData.Tests` runs scripted offline tests and
+checks split authentication against a test-owned IPv4 loopback listener. The
+separate console project requires explicit `--live <port>` and an interactive
+terminal. It only connects to IPv4 loopback. Enter a nonempty ASCII password
+at the hidden prompt, never on the command line. No retries or reconnects.
+It requires exactly `Password Accepted` (stricter than the library) and checks
+the fixture-shaped timestamp prefix and detail header as a heuristic only.
+
+Each exchange allows 3 seconds for initial data, 1 second idle thereafter,
+10 seconds total, and up to 4 KiB for authentication or 1 MiB for details.
+Reaching either safety cap aborts. Counts cover observed bytes including the
+marker. Idle is an observation stop, not a boundary. Queued input or closure
+before a write aborts the run; delayed data can still race the write. Even
+exit 0 means only that observations are consistent with a second reply.
+
+### Diagnostics-only checkpoint: sanitized live GetPlayerData observations
+
+These paired observations are separate from summaries 01 and 02 above.
+Each run used one connection and one successful authentication. Both writes
+used the same socket, verifying socket reuse within each run.
+
+| Roster | Bytes observed after write 1 | Bytes observed after write 2 |
+|---|---:|---:|
+| Empty | 47 | 47 |
+| One player online | 468 | 468 |
+
+All four observations had a matching header and exactly one `\nPlayerDataEnd\n`
+marker. No trailing bytes were observed before idle. Idle does not prove
+completion. The second observation in each run is consistent with a second
+reply, but attribution to the second write and marker finality remain
+unverified. Multiple players were not tested live. PlayerList framing
+remains unresolved.
+
+Last verified offline results: 13 diagnostic tests and 276 app tests passed,
+with zero failures or skips in either suite.
+
 ## Inactive framed transport
 
 The public session and factory still use the 2.1.0 library adapter. Only the
