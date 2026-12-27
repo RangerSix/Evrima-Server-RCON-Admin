@@ -77,21 +77,8 @@ public sealed class SessionTimeoutTests
     [InlineData(PlayerAdministrationAction.Ban, false)]
     public void ErrorText_DistinguishesUnsentFromTimedOutRequests(PlayerAdministrationAction action, bool unsent) => RunOnStaThread(() =>
     {
-        var session = new FakeSession();
-        session.Players.Add(new("10000000000000001", "Fixture"));
-        using var form = CreateConnectedForm(session);
-        Invoke(form, "ShowPlayersPage");
-        Refresh(form).GetAwaiter().GetResult();
-        var grid = (DataGridView)Field("_playerGrid").GetValue(form)!;
-        grid.Rows[0].Selected = true;
-        ((TextBox)Field("_playerAdministrationReason").GetValue(form)!).Text = "fixture";
         LocalRconTimeoutException timeout = unsent ? new LocalRconCommandNotSentException("busy") : new LocalRconTimeoutException("timeout");
-        Field("_playerAdministrationService").SetValue(form, new PlayerAdministrationService(new TimeoutPresentationStub(timeout)));
-        var execute = typeof(Form1).GetMethod("ExecutePlayerAdministrationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        ((Task)execute.Invoke(form, [action])!).GetAwaiter().GetResult();
-
-        var status = ((Label)Field("_playersResultStatus").GetValue(form)!).Text;
-        var activity = ((List<string>)Field("_activityHistory").GetValue(form)!)[^1];
+        var (status, activity) = PresentError(action, timeout);
         string expected = unsent
             ? $"Unavailable: the {action} request was not sent because the connection was busy. Try again."
             : "Outcome unknown. The server may have applied the action. Verify before retrying.";
@@ -106,10 +93,78 @@ public sealed class SessionTimeoutTests
         }
     });
 
-    // Inject the exception before the modal dialog: this test exercises presentation, not dispatch.
-    private sealed class TimeoutPresentationStub(LocalRconTimeoutException timeout) : IPlayerAdministrationRconService
+    [Theory]
+    [InlineData(PlayerAdministrationAction.Kick, false)]
+    [InlineData(PlayerAdministrationAction.Ban, false)]
+    [InlineData(PlayerAdministrationAction.Kick, true)]
+    [InlineData(PlayerAdministrationAction.Ban, true)]
+    public async Task ConnectionLoss_DistinguishesAdapterInvocation(PlayerAdministrationAction action, bool invoked)
     {
-        public bool IsConnected => throw timeout;
+        await using var session = new EvrimaLocalRconSession(12345, "fixture", Timeout);
+        var adapter = new LosingAdapter(invoked);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var client = typeof(EvrimaLocalRconSession).GetField("_client", flags)!;
+        ((IRconTransport)client.GetValue(session)!).Dispose();
+        client.SetValue(session, adapter);
+        typeof(EvrimaLocalRconSession).GetField("_isAuthenticated", flags)!.SetValue(session, true);
+
+        var error = await Assert.ThrowsAsync<LocalRconConnectionException>(() => action == PlayerAdministrationAction.Kick
+            ? session.KickPlayerAsync("10000000000000001", "fixture", CancellationToken.None)
+            : session.BanPlayerAsync("10000000000000001", "fixture", CancellationToken.None));
+        Assert.Equal(invoked ? 1 : 0, adapter.Calls);
+        RunOnStaThread(() =>
+        {
+            var (status, activity) = PresentError(action, error);
+            if (!invoked)
+            {
+                Assert.Equal("Unavailable: The local RCON session disconnected before the command could be sent.", status);
+                Assert.Contains(status, activity);
+                Assert.DoesNotContain("Outcome unknown", activity);
+                return;
+            }
+            const string expected = "Outcome unknown. The server may have applied the action. Verify before retrying.";
+            Assert.Multiple(
+                () => Assert.Equal(expected, status),
+                () => Assert.Contains(expected, activity),
+                () => Assert.Contains($"{action} connection lost", activity),
+                () => Assert.DoesNotContain("failed", activity, StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    private sealed class LosingAdapter(bool invoked) : IRconTransport
+    {
+        private int checks;
+        public int Calls { get; private set; }
+        public bool IsConnected => invoked || ++checks == 1; // Lose connection at the post-lock check.
+        public Task<bool> ConnectAsync(CancellationToken token) => throw new NotSupportedException();
+        public Task<string> SendCommandAsync(TheIsleEvrimaRconClient.EvrimaRconCommand command, string argument, CancellationToken token)
+        {
+            Calls++;
+            throw new IOException("fixture disconnect");
+        }
+        public void Dispose() { }
+    }
+
+    private static (string Status, string Activity) PresentError(PlayerAdministrationAction action, Exception error)
+    {
+        var session = new FakeSession();
+        session.Players.Add(new("10000000000000001", "Fixture"));
+        using var form = CreateConnectedForm(session);
+        Invoke(form, "ShowPlayersPage");
+        Refresh(form).GetAwaiter().GetResult();
+        var grid = (DataGridView)Field("_playerGrid").GetValue(form)!;
+        grid.Rows[0].Selected = true;
+        ((TextBox)Field("_playerAdministrationReason").GetValue(form)!).Text = "fixture";
+        Field("_playerAdministrationService").SetValue(form, new PlayerAdministrationService(new PresentationStub(error)));
+        var execute = typeof(Form1).GetMethod("ExecutePlayerAdministrationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((Task)execute.Invoke(form, [action])!).GetAwaiter().GetResult();
+        return (((Label)Field("_playersResultStatus").GetValue(form)!).Text, ((List<string>)Field("_activityHistory").GetValue(form)!)[^1]);
+    }
+
+    // Replay the session exception before the modal dialog to exercise presentation separately.
+    private sealed class PresentationStub(Exception error) : IPlayerAdministrationRconService
+    {
+        public bool IsConnected => throw error;
         public Task<string> KickPlayerAsync(string playerId, string reason, CancellationToken token) => throw new NotSupportedException();
         public Task<string> BanPlayerAsync(string playerId, string reason, CancellationToken token) => throw new NotSupportedException();
     }

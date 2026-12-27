@@ -31,7 +31,8 @@ rented hosting unless you can run Windows programs on the server machine itself.
 	direct messages are disabled for them. Refreshing recipients or disconnecting
   clears the previous recipient list so stale selections cannot be reused.
   A queue timeout means Kick or Ban was not sent. A response timeout leaves
-  the outcome unknown: verify the action before retrying.
+  the outcome unknown. So does connection loss after the app invokes the
+  RCON adapter. Neither proves delivery. Verify the action before retrying.
 - **Messaging:** server-wide announcements and direct messages.
 - **Server Controls:** save server data and wipe corpses.
 - **Whitelist:** view status, enable or disable the whitelist, and add or remove

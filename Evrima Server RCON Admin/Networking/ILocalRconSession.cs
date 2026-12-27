@@ -33,7 +33,10 @@ public interface ILocalRconSessionFactory
     ILocalRconSession Create(int port, string password, TimeSpan timeout);
 }
 
-public sealed class LocalRconConnectionException(string message) : Exception(message);
+public sealed class LocalRconConnectionException(string message) : Exception(message)
+{
+    internal bool ModerationAdapterInvoked { get; set; }
+}
 
 public sealed class LocalRconAuthenticationException(string message) : Exception(message);
 

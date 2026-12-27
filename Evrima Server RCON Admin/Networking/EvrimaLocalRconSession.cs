@@ -231,16 +231,20 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
             throw new LocalRconCommandNotSentException($"The {command} request was not sent because earlier requests did not finish within {(int)_timeout.TotalSeconds} seconds.");
         }
 
+        bool moderationAdapterInvoked = false;
         try
         {
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(_timeout);
-            if (!IsConnected)
+            var client = _client;
+            if (client is null || !IsConnected)
             {
                 throw new LocalRconConnectionException("The local RCON session disconnected before the command could be sent.");
             }
 
-            var response = await _client!.SendCommandAsync(command, argument, timeoutSource.Token)
+            // Invocation does not establish that any bytes reached the socket.
+            moderationAdapterInvoked = command is EvrimaRconCommand.Kick or EvrimaRconCommand.Ban;
+            var response = await client.SendCommandAsync(command, argument, timeoutSource.Token)
                 .ConfigureAwait(false);
             try
             {
@@ -269,14 +273,18 @@ public sealed class EvrimaLocalRconSession : ILocalRconSession
         {
             throw;
         }
-        catch (LocalRconConnectionException)
+        catch (LocalRconConnectionException ex)
         {
+            ex.ModerationAdapterInvoked = moderationAdapterInvoked;
             throw;
         }
         catch (Exception)
         {
             DisposeClient();
-            throw new LocalRconConnectionException("The local RCON connection was lost while requesting server data.");
+            throw new LocalRconConnectionException("The local RCON connection was lost while requesting server data.")
+            {
+                ModerationAdapterInvoked = moderationAdapterInvoked
+            };
         }
         finally
         {

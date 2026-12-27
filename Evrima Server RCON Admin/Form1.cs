@@ -1586,11 +1586,12 @@ public partial class Form1 : Form
             AppendActivity($"{actionName} {player!.PlayerName} ({player.PlayerId}); reason: {reason!.Trim()}", response);
             SetPageStatus("RCON response received. The response does not independently confirm the server-side action.", AppTheme.Warning);
         }
-        catch (LocalRconTimeoutException ex) when (ex is not LocalRconCommandNotSentException)
+        catch (Exception ex) when (ex is LocalRconTimeoutException and not LocalRconCommandNotSentException
+            or LocalRconConnectionException { ModerationAdapterInvoked: true })
         {
             const string message = "Outcome unknown. The server may have applied the action. Verify before retrying.";
             SetPageStatus(message, AppTheme.Warning);
-            AppendActivity($"{actionName} request timed out", message);
+            AppendActivity(ex is LocalRconConnectionException ? $"{actionName} connection lost" : $"{actionName} request timed out", message);
         }
         catch (Exception ex) when (IsRconQueryException(ex) || ex is ArgumentException or InvalidOperationException)
         {
