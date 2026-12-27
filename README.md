@@ -1,14 +1,18 @@
 # Evrima Server RCON Admin
 
-A Windows desktop app for administering a dedicated **The Isle: Evrima** server
-over RCON.
+An unofficial Windows Forms (WinForms) tool for **The Isle: Evrima** dedicated
+server admins. Run it locally on the Windows machine hosting the game server.
 
-This is an unofficial community tool. It is not affiliated with or endorsed by
-the developers or publishers of The Isle.
+This community project is not affiliated with or endorsed by the developers
+or publishers of The Isle.
+
+> **Public test warning:** Use at your own risk. Back up the server configuration
+> and try the app on a test server first. Do not expose RCON to the internet
+> for this app. Keep the RCON port private; no port forwarding is required.
 
 ## Download
 
-**[Download the latest release](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases/latest)**
+**[Browse releases and pre-releases](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases)**
 
 Choose `win-x64.zip` for 64-bit Windows or `win-x86.zip` for 32-bit Windows.
 Download the app ZIP (not "Source code"), extract all of
@@ -87,6 +91,11 @@ dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Rel
 
 The **Players** page shows player names and identifiers. Blur or crop them before
 posting screenshots in public, including when reporting a problem.
+
+## Contributing
+
+Contributions are welcome, including setup corrections, reproducible bug reports
+and offline parser tests. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
