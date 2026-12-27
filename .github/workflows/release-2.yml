@@ -1,36 +1,37 @@
 name: Private Windows release 2.0.0
 on:
   push:
-	tags: ['v2.0.0']
-
+    branches: [main]
+    paths: ['.github/workflows/release-2.yml']
+  workflow_dispatch:
 permissions:
   contents: write
-
 jobs:
   publish:
-	if: github.event.repository.private && github.repository == 'RangerSix/Evrima-Server-RCON-Admin'
-	runs-on: windows-latest
-	steps:
-	  - uses: actions/checkout@v4
-		with:
-		  persist-credentials: false
-	  - uses: actions/setup-dotnet@v4
-		with:
-		  dotnet-version: '10.0.x'
-	  - name: Publish self-contained desktop app
-		run: dotnet publish 'Evrima Server RCON Admin\Evrima Server RCON Admin.csproj' -c Release -r win-x86 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o publish
-	  - name: Package app and runtime
-		run: |
-		  Copy-Item LICENSE,THIRD-PARTY-NOTICES.md -Destination publish
-		  $exe = Get-Item 'publish\Evrima Server RCON Admin.exe'
-		  if ($exe.VersionInfo.FileVersion -ne '2.0.0.0') { throw 'Unexpected version' }
-		  Get-Item publish\coreclr.dll,publish\System.Windows.Forms.dll,publish\TheIsleEvrimaRconClient.dll
-		  Compress-Archive -Path 'publish\*' -DestinationPath 'Evrima-Admin-2.0.0-win-x86.zip'
-		  Get-FileHash 'Evrima-Admin-2.0.0-win-x86.zip' | Format-List
-	  - name: Attach ZIP to the private release
-		env:
-		  GH_TOKEN: ${{ github.token }}
-		run: |
-		  gh release create v2.0.0 'Evrima-Admin-2.0.0-win-x86.zip' --verify-tag --title 'Evrima Server RCON Admin 2.0.0' --notes 'Private server test build. Extract the entire win-x86 ZIP on the server. Includes the .NET desktop runtime and improved Kick/Ban timeout and connection-loss reporting.'
-		  if ($LASTEXITCODE) { exit $LASTEXITCODE }
-		  gh release view v2.0.0 --json url,assets,isDraft
+    if: github.event.repository.private && github.repository == 'RangerSix/Evrima-Server-RCON-Admin'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v2.0.0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained desktop app
+        run: dotnet publish 'Evrima Server RCON Admin\Evrima Server RCON Admin.csproj' -c Release -r win-x86 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o publish
+      - name: Package app and runtime
+        run: |
+          Copy-Item LICENSE,THIRD-PARTY-NOTICES.md -Destination publish
+          $exe = Get-Item 'publish\Evrima Server RCON Admin.exe'
+          if ($exe.VersionInfo.FileVersion -ne '2.0.0.0') { throw 'Unexpected version' }
+          Get-Item publish\coreclr.dll,publish\System.Windows.Forms.dll,publish\TheIsleEvrimaRconClient.dll
+          Compress-Archive -Path 'publish\*' -DestinationPath 'Evrima-Admin-2.0.0-win-x86.zip'
+          Get-FileHash 'Evrima-Admin-2.0.0-win-x86.zip' | Format-List
+      - name: Attach ZIP to the private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.0.0 'Evrima-Admin-2.0.0-win-x86.zip' --verify-tag --title 'Evrima Server RCON Admin 2.0.0' --notes 'Private server test build. Extract the entire win-x86 ZIP on the server. Includes the .NET desktop runtime and improved Kick/Ban timeout and connection-loss reporting.'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release view v2.0.0 --json url,assets,isDraft
