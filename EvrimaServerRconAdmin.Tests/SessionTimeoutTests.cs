@@ -5,7 +5,9 @@ using System.Reflection;
 using System.Text;
 using Evrima_Server_RCON_Admin;
 using Evrima_Server_RCON_Admin.Networking;
+using Evrima_Server_RCON_Admin.Services;
 using Xunit;
+using static EvrimaServerRconAdmin.Tests.ConnectionStatusIndicatorTests;
 
 namespace EvrimaServerRconAdmin.Tests;
 
@@ -68,14 +70,48 @@ public sealed class SessionTimeoutTests
         Assert.Equal(1, CommandLock(session).CurrentCount);
     }
 
-    [Fact]
-    public void ErrorText_DistinguishesUnsentFromTimedOutRequests()
+    [Theory]
+    [InlineData(PlayerAdministrationAction.Kick, true)]
+    [InlineData(PlayerAdministrationAction.Ban, true)]
+    [InlineData(PlayerAdministrationAction.Kick, false)]
+    [InlineData(PlayerAdministrationAction.Ban, false)]
+    public void ErrorText_DistinguishesUnsentFromTimedOutRequests(PlayerAdministrationAction action, bool unsent) => RunOnStaThread(() =>
     {
-        var getQueryError = typeof(Form1).GetMethod("GetQueryError", BindingFlags.Static | BindingFlags.NonPublic)!;
-        string Describe(Exception exception) => (string)getQueryError.Invoke(null, [exception, "Kick"])!;
+        var session = new FakeSession();
+        session.Players.Add(new("10000000000000001", "Fixture"));
+        using var form = CreateConnectedForm(session);
+        Invoke(form, "ShowPlayersPage");
+        Refresh(form).GetAwaiter().GetResult();
+        var grid = (DataGridView)Field("_playerGrid").GetValue(form)!;
+        grid.Rows[0].Selected = true;
+        ((TextBox)Field("_playerAdministrationReason").GetValue(form)!).Text = "fixture";
+        LocalRconTimeoutException timeout = unsent ? new LocalRconCommandNotSentException("busy") : new LocalRconTimeoutException("timeout");
+        Field("_playerAdministrationService").SetValue(form, new PlayerAdministrationService(new TimeoutPresentationStub(timeout)));
+        var execute = typeof(Form1).GetMethod("ExecutePlayerAdministrationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((Task)execute.Invoke(form, [action])!).GetAwaiter().GetResult();
 
-        Assert.Equal("Unavailable: the Kick request was not sent because the connection was busy. Try again.", Describe(new LocalRconCommandNotSentException("unsent")));
-        Assert.Equal("Unavailable: the Kick request timed out.", Describe(new LocalRconTimeoutException("sent")));
+        var status = ((Label)Field("_playersResultStatus").GetValue(form)!).Text;
+        var activity = ((List<string>)Field("_activityHistory").GetValue(form)!)[^1];
+        string expected = unsent
+            ? $"Unavailable: the {action} request was not sent because the connection was busy. Try again."
+            : "Outcome unknown. The server may have applied the action. Verify before retrying.";
+        Assert.Multiple(
+            () => Assert.Equal(expected, status),
+            () => Assert.Contains(expected, activity),
+            () => Assert.Contains(unsent ? $"{action} request failed" : $"{action} request timed out", activity));
+        if (!unsent)
+        {
+            Assert.DoesNotContain("failed", activity, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Try again", activity, StringComparison.OrdinalIgnoreCase);
+        }
+    });
+
+    // Inject the exception before the modal dialog: this test exercises presentation, not dispatch.
+    private sealed class TimeoutPresentationStub(LocalRconTimeoutException timeout) : IPlayerAdministrationRconService
+    {
+        public bool IsConnected => throw timeout;
+        public Task<string> KickPlayerAsync(string playerId, string reason, CancellationToken token) => throw new NotSupportedException();
+        public Task<string> BanPlayerAsync(string playerId, string reason, CancellationToken token) => throw new NotSupportedException();
     }
 
     [Fact]
