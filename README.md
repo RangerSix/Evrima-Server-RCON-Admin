@@ -10,7 +10,8 @@ the developers or publishers of The Isle.
 
 **[Download the latest release](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases/latest)**
 
-Get the `.zip` file ending in `win-x86.zip` (not "Source code"), extract all of
+Choose `win-x64.zip` for 64-bit Windows or `win-x86.zip` for 32-bit Windows.
+Download the app ZIP (not "Source code"), extract all of
 it, then run `Evrima Server RCON Admin.exe`. No .NET install is needed. The app
 is not code-signed, so Windows SmartScreen may show a warning.
 
@@ -78,7 +79,8 @@ dotnet test "Evrima Server RCON Admin.slnx"
 To create a build that runs without installing .NET:
 
 ```powershell
-dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x86 --self-contained true -o publish
+dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x86 --self-contained true -o publish\win-x86
+dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x64 --self-contained true -o publish\win-x64
 ```
 
 ## Privacy
