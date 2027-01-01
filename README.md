@@ -8,8 +8,7 @@ or publishers of The Isle.
 
 **Source preview for contributors.** Start with the [offline tests](CONTRIBUTING.md#build-and-test-on-windows)
 or a [starter task](docs/starter-issues.md). No game server is needed to contribute.
-There is no approved binary download yet. The framework-dependent build still
-needs live validation, and Ban Player has not been live-tested.
+The portable preview still needs live validation. Ban Player has not been live-tested.
 
 > **Public test warning:** Use at your own risk. Back up the server configuration
 > and try the app on a test server first. Do not expose RCON to the internet
@@ -17,11 +16,14 @@ needs live validation, and Ban Player has not been live-tested.
 
 ## Windows x64 setup
 
-Install Microsoft's [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0).
-The base .NET Runtime alone does not include Windows Forms. This branch is
-framework-dependent; older self-contained packages are not builds of this branch.
-Use the [source instructions](#building-from-source) below. Unsigned builds
-may trigger SmartScreen.
+Download `Evrima-Admin-2.0.0-win-x64-Portable-TCP.zip` from
+[Windows x64 Preview 2](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases/tag/v2.0.0-x64-preview.2).
+Extract the entire ZIP into a new folder, then run `Evrima Server RCON Admin.exe`.
+**No separate .NET installation is required for the portable ZIP.** This unsigned
+build may trigger SmartScreen.
+
+Preview 1 and the default [source build](#building-from-source) still require
+Microsoft's [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Important: local server only
 

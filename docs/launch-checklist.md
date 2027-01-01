@@ -47,9 +47,14 @@ checkout log. The workflow commits differ from the app commit.
 ## Before distributing a new binary
 
 - [ ] Use a new tag for a reviewed commit; do not move the existing tag.
-  Build only framework-dependent Windows x64. Verify the exact apphost license
+	Default to framework-dependent Windows x64. Verify the exact apphost license
   and notices, client, project license, source SHA, architecture and ZIP digest.
-  Confirm no shared runtime files, settings, logs or captures are packaged.
+	Confirm no shared runtime files in the default package. Never include settings,
+  logs or captures.
+- [ ] For a separate portable candidate, publish with `--self-contained true`
+  to a fresh folder. Check the ZIP and deps.json for native MsQuic and
+  DiaSymReader.Native (neither may ship). Include [runtime notices](../THIRD-PARTY-NOTICES.md),
+  then test the extracted build with its bundled runtime. Do not reuse old ZIPs.
 - [ ] On a disposable backed-up test server with the x64 .NET 10 Desktop
   Runtime, extract to a fresh folder. Check startup, local connection,
   dashboard, roster refresh, disconnect and exit. Record only build, OS,
