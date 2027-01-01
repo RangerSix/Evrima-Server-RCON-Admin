@@ -38,3 +38,16 @@ a ZIP, include the full LICENSE.TXT and THIRD-PARTY-NOTICES.TXT from the exact
 used for that build under `licenses/apphost/`. This summary is not a substitute
 for those files. Framework-dependent builds use the separately installed
 Microsoft .NET 10 Desktop Runtime rather than bundling the shared runtimes.
+
+## Optional portable Windows x64 build
+
+Self-contained builds bundle the runtime. Include the exact .NET runtime,
+apphost and Windows Desktop licenses and third-party notices, including
+the matching WinForms notices. Share copies only if byte-identical.
+The runtime's complete notices mention components not necessarily shipped.
+
+The portable build excludes native MsQuic and Microsoft.DiaSymReader.Native
+before generating the dependency manifest. It is intended for TCP RCON, not
+QUIC/HTTP3 or native Windows PDB reading. System.Net.Quic.dll is a managed
+framework assembly, not the excluded native msquic.dll. Recheck these
+assumptions when changing dependencies, SDK or runtime versions.

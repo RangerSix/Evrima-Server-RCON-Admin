@@ -29,4 +29,21 @@
     <Error Text="Evrima Server RCON Admin supports Windows x64 only." />
   </Target>
 
+  <!-- TCP RCON needs neither native QUIC nor Windows PDB reading. Filter before deps.json and copy resolution. -->
+  <Target Name="ExcludeOptionalNativeComponents" AfterTargets="ResolveRuntimePackAssets" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_ExcludedNative Include="@(RuntimePackAsset)"
+                       Condition="'%(RuntimePackAsset.Filename)' == 'msquic' Or $([System.String]::Copy('%(RuntimePackAsset.Filename)').StartsWith('Microsoft.DiaSymReader.Native'))" />
+      <RuntimePackAsset Remove="@(_ExcludedNative)" />
+      <ReferenceCopyLocalPaths Remove="@(_ExcludedNative)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CheckPortableOutput" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_UnexpectedNative Include="$(PublishDir)**\msquic.dll;$(PublishDir)**\Microsoft.DiaSymReader.Native*.dll" />
+    </ItemGroup>
+    <Error Condition="'@(_UnexpectedNative)' != ''" Text="Unexpected native files: @(_UnexpectedNative). Publish to an empty folder and verify the runtime pack." />
+  </Target>
+
 </Project>
