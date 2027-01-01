@@ -1,6 +1,32 @@
-# Maintainer checklist: before public testing
+# Maintainer checklist: source preview and binary release
 
-## Review the private release
+## Before making the source public
+
+- [x] Preserve the [MIT license](../LICENSE) and [client notices](../THIRD-PARTY-NOTICES.md).
+  Icon redistribution rights are owner-confirmed, not independently verified.
+- [x] Require pull requests and up-to-date Windows x64 checks on `main`,
+  including for administrators. The single-maintainer policy requires no
+  second approval. Revisit that decision when maintainers join.
+- [x] Remove automatic release uploads. [PR #1](https://github.com/RangerSix/Evrima-Server-RCON-Admin/pull/1)
+  verified [read-only CI](../.github/workflows/offline.yml) on a same-repository PR.
+- [x] Check the bug, feature and PR templates and prepare [starter tasks](starter-issues.md).
+- [ ] Owner: review the server name in the history of both launch documents
+  at `269257d`. Removing it from the current files does not hide old revisions.
+  Confirm that disclosure of history, tags, contributor metadata and Actions
+  logs is acceptable. Recheck changes since the last audit and keep the old
+  release in draft. Do not change visibility without owner approval.
+
+## At the visibility change
+
+- [ ] Enable private vulnerability reporting and confirm **Report a vulnerability**
+  appears to a non-maintainer. Follow the [security policy](../SECURITY.md).
+- [ ] Require approval for outside contributors' workflow runs. Recheck branch
+  protection, read-only fork tokens and that fork jobs cannot receive secrets.
+  Verify with a harmless fork PR before accepting outside code.
+- [ ] Check the public repository view: README, contribution links, issue
+  forms, no published old ZIPs. Keep the source preview separate from a release.
+
+## Historical downloads
 
 The historical `v2.0.0` release was returned to draft with both original
 assets preserved. The following is review evidence, not approval to publish.
@@ -17,6 +43,9 @@ checkout log. The workflow commits differ from the app commit.
 - [x] Withdraw both self-contained downloads by returning the release to draft.
   Keep it unpublished. Both ZIPs lack required notices; MsQuic provenance and
   DiaSymReader redistribution conditions remain unresolved for those builds.
+
+## Before distributing a new binary
+
 - [ ] Use a new tag for a reviewed commit; do not move the existing tag.
   Build only framework-dependent Windows x64. Verify the exact apphost license
   and notices, client, project license, source SHA, architecture and ZIP digest.
@@ -28,20 +57,3 @@ checkout log. The workflow commits differ from the app commit.
   Ban Player remains untested; no live moderation is required.
 - [ ] Finalize the [draft notes](v2.0.0-prerelease.md) with the actual tag,
   package hash and test results. Obtain owner approval before publishing.
-
-## Permissions, privacy and contributions
-
-- [ ] Preserve the [MIT license](../LICENSE) and [third-party notices](../THIRD-PARTY-NOTICES.md).
-  Redistribution rights for both icons are owner-confirmed, not independently verified.
-- [ ] Review all public-facing history, tags, releases, archives, Actions logs
-  and artifacts again for private data. Confirm test identities are synthetic
-  and check historical documents for private server names.
-- [ ] Verify a private vulnerability reporting route and update contributor
-  guidance before taking reports. Do not direct sensitive reports to issues.
-- [ ] Protect `main` and require pull requests and the Windows x64 offline
-  tests after confirming the check on GitHub. Set a realistic review policy.
-- [ ] Confirm the old upload workflow is absent from the default branch.
-  Verify [offline CI](../.github/workflows/offline.yml) on a test PR. Keep
-  fork tokens read-only, secrets unavailable and outside runs subject to review.
-- [ ] Check the bug and PR templates, then choose which [starter issues](starter-issues.md)
-  to open. Obtain owner approval before any release or visibility change.
