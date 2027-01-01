@@ -5,6 +5,14 @@
 
 # dotenv files
 .env
+.env.*
+!.env.example
+local-settings.json
+Game.ini
+*.pcap
+*.pcapng
+/publish/
+/Evrima-Admin-*.zip
 
 # User-specific files
 *.rsuser

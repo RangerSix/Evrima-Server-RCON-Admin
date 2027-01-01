@@ -30,8 +30,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## .NET runtime
+## .NET apphost and Desktop Runtime
 
-Self-contained builds include the .NET runtime, which is licensed under the MIT
-License by the .NET Foundation and Contributors. See
-<https://github.com/dotnet/runtime> for its license and third-party notices.
+The Windows x64 executable uses Microsoft's .NET apphost. Before distributing
+a ZIP, include the full LICENSE.TXT and THIRD-PARTY-NOTICES.TXT from the exact
+[apphost package](https://www.nuget.org/packages/Microsoft.NETCore.App.Host.win-x64)
+used for that build under `licenses/apphost/`. This summary is not a substitute
+for those files. Framework-dependent builds use the separately installed
+Microsoft .NET 10 Desktop Runtime rather than bundling the shared runtimes.

@@ -10,14 +10,14 @@ or publishers of The Isle.
 > and try the app on a test server first. Do not expose RCON to the internet
 > for this app. Keep the RCON port private; no port forwarding is required.
 
-## Download
+## Windows x64 setup
 
-**[Browse releases and pre-releases](https://github.com/RangerSix/Evrima-Server-RCON-Admin/releases)**
-
-Choose `win-x64.zip` for 64-bit Windows or `win-x86.zip` for 32-bit Windows.
-Download the app ZIP (not "Source code"), extract all of
-it, then run `Evrima Server RCON Admin.exe`. No .NET install is needed. The app
-is not code-signed, so Windows SmartScreen may show a warning.
+Install Microsoft's [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0).
+The base .NET Runtime alone does not include Windows Forms. This branch is
+framework-dependent; older self-contained packages are not builds of this branch.
+Use the [source instructions](#building-from-source) below until an approved
+x64 test package is available. Extract a packaged build into a new folder,
+not over an older installation. Unsigned builds may trigger SmartScreen.
 
 ## Important: local server only
 
@@ -69,7 +69,7 @@ number is remembered, in
 
 ## Building from source
 
-Requirements: Windows and the
+Requirements: Windows x64 and the x64
 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also
 open `Evrima Server RCON Admin.slnx` in Visual Studio 2026.
 
@@ -80,11 +80,10 @@ dotnet build "Evrima Server RCON Admin.slnx"
 dotnet test "Evrima Server RCON Admin.slnx"
 ```
 
-To create a build that runs without installing .NET:
+To create a local build in a fresh output folder (not a release package):
 
 ```powershell
-dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x86 --self-contained true -o publish\win-x86
-dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x64 --self-contained true -o publish\win-x64
+dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x64 --self-contained false -o publish\win-x64
 ```
 
 ## Privacy
@@ -95,7 +94,9 @@ posting screenshots in public, including when reporting a problem.
 ## Contributing
 
 Contributions are welcome, including setup corrections, reproducible bug reports
-and offline parser tests. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+and offline parser tests. Start with [CONTRIBUTING.md](CONTRIBUTING.md) or
+pick a [starter task](docs/starter-issues.md). No live server is needed.
+For sensitive reports, follow the [security policy](SECURITY.md).
 
 ## License
 
