@@ -14,13 +14,13 @@ private configuration, or live server access details. Do not commit builds.
 
 ## Build and test on Windows
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+On Windows x64, install the [x64 .NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 From the repository root, run:
 
 ```powershell
-dotnet build "Evrima Server RCON Admin.slnx"
-dotnet test "Evrima Server RCON Admin.slnx" --no-build
-dotnet test .\Diagnostics\PlayerData.Tests\PlayerData.Tests.csproj
+dotnet build "Evrima Server RCON Admin.slnx" -c Release
+dotnet test "Evrima Server RCON Admin.slnx" -c Release --no-build
+dotnet test .\Diagnostics\PlayerData.Tests\PlayerData.Tests.csproj -c Release --arch x64
 ```
 
 The first build of each project may download NuGet packages. The tests run
@@ -34,9 +34,14 @@ request against `RangerSix/Evrima-Server-RCON-Admin:main`. Describe the problem,
 the change, how to reproduce it safely, and the commands and results for each
 suite. Explain any checks not run. Link the issue if applicable.
 
+## Review guidelines
+
+For bug fixes, include an offline regression test when practical. Keep the
+app local to the server and do not add automatic retries for moderation.
+Use only material you have permission to contribute under the [MIT license](LICENSE).
+Identify third-party components and their redistribution terms separately.
+Keep feedback specific and respectful; follow the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Security reports
 
-Do not disclose suspected vulnerabilities in public issues, discussions or
-pull requests. No private reporting route has been verified yet. Wait for a
-verified private channel before sharing details; maintainers must confirm one
-on the [launch checklist](docs/launch-checklist.md) before public testing.
+Follow [SECURITY.md](SECURITY.md). Never disclose sensitive details in a public thread.

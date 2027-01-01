@@ -3,12 +3,12 @@
 ## 1. Clarify local Windows setup
 
 Improve the README's first-run instructions for an admin using a test server.
-Cover backing up configuration, enabling RCON, restarting, picking a ZIP,
+Cover backing up configuration, enabling RCON, restarting, checking the Desktop Runtime,
 extracting it and checking loopback connectivity. Use placeholders only.
 Done when a second reader can follow the steps without opening a firewall
 port or sharing any configuration.
 
-## 2. Document x64 and x86 smoke tests
+## 2. Document framework-dependent Windows x64 smoke tests
 
 Turn the [launch checks](launch-checklist.md) into a repeatable worksheet.
 Record Windows version, architecture, ZIP digest, source commit, expected and

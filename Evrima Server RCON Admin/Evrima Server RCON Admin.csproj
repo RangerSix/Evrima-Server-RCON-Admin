@@ -3,6 +3,10 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
     <RootNamespace>Evrima_Server_RCON_Admin</RootNamespace>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
@@ -12,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="..\LICENSE;..\THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets\AppIcon.ico" LogicalName="AppIcon.ico" />
   </ItemGroup>
 
@@ -19,5 +24,9 @@
     <InternalsVisibleTo Include="EvrimaServerRconAdmin.Tests" />
     <PackageReference Include="TheIsleEvrimaRconClient" Version="2.1.0" />
   </ItemGroup>
+
+  <Target Name="RequireWindowsX64" BeforeTargets="PrepareForBuild;Publish" Condition="'$(RuntimeIdentifier)' != 'win-x64' Or '$(PlatformTarget)' != 'x64'">
+    <Error Text="Evrima Server RCON Admin supports Windows x64 only." />
+  </Target>
 
 </Project>

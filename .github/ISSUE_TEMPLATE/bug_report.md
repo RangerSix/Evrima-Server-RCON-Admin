@@ -9,7 +9,7 @@ Use synthetic examples only. Omit credentials, server settings, raw captures,
 logs and player data. Do not post unredacted screenshots.
 
 - App version:
-- Package architecture (x64 or x86):
+- Windows x64 Desktop Runtime version (Microsoft.WindowsDesktop.App):
 - Windows version:
 
 ### Steps to reproduce

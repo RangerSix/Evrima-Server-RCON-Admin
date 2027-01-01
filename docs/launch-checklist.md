@@ -2,8 +2,8 @@
 
 ## Review the private release
 
-The existing `v2.0.0` entry is a regular release in a private repository, not
-a pre-release. The following is review evidence, not approval to publish.
+The historical `v2.0.0` release was returned to draft with both original
+assets preserved. The following is review evidence, not approval to publish.
 
 | Package | Workflow run | App source | PE checks (app host and runtime) |
 | --- | --- | --- | --- |
@@ -14,31 +14,34 @@ Each downloaded ZIP matched its GitHub digest. Each app DLL contained the
 tag commit `584e5cb4b9c110daac26c8d44056d593c3d24370`, also present in its
 checkout log. The workflow commits differ from the app commit.
 
-- [ ] Recheck each asset digest, architecture, tag and source before launch.
-- [ ] Back up a disposable test server. On each architecture, use a fresh
-  folder and a compatible Windows host. Check startup without a separate .NET
-  install, local connection, dashboard and roster refresh, disconnect and exit.
-  Record build, OS and result only. No moderation commands are required.
-- [ ] x86: owner reports it running on RangersServer; record the checklist results separately.
-- [ ] x64: live smoke test pending. Neither build has a documented full live test.
-- [ ] Only after both pass from the same source, review the existing entry for
-  one public pre-release with both ZIPs and the [draft notes](v2.0.0-prerelease.md).
-  Reconcile the current x86-only instructions before changing visibility.
+- [x] Withdraw both self-contained downloads by returning the release to draft.
+  Keep it unpublished. Both ZIPs lack required notices; MsQuic provenance and
+  DiaSymReader redistribution conditions remain unresolved for those builds.
+- [ ] Use a new tag for a reviewed commit; do not move the existing tag.
+  Build only framework-dependent Windows x64. Verify the exact apphost license
+  and notices, client, project license, source SHA, architecture and ZIP digest.
+  Confirm no shared runtime files, settings, logs or captures are packaged.
+- [ ] On a disposable backed-up test server with the x64 .NET 10 Desktop
+  Runtime, extract to a fresh folder. Check startup, local connection,
+  dashboard, roster refresh, disconnect and exit. Record only build, OS,
+  runtime and results. Earlier live testing was on a different package.
+  Ban Player remains untested; no live moderation is required.
+- [ ] Finalize the [draft notes](v2.0.0-prerelease.md) with the actual tag,
+  package hash and test results. Obtain owner approval before publishing.
 
 ## Permissions, privacy and contributions
 
-- [ ] Preserve the [MIT license](../LICENSE). Confirm rights to both historical
-  and current app icons, and check [third-party notices](../THIRD-PARTY-NOTICES.md)
-  against the shipped client, .NET runtime and Windows Desktop components.
+- [ ] Preserve the [MIT license](../LICENSE) and [third-party notices](../THIRD-PARTY-NOTICES.md).
+  Redistribution rights for both icons are owner-confirmed, not independently verified.
 - [ ] Review all public-facing history, tags, releases, archives, Actions logs
   and artifacts again for private data. Confirm test identities are synthetic
-  and approve public use of the server name in the draft.
+  and check historical documents for private server names.
 - [ ] Verify a private vulnerability reporting route and update contributor
   guidance before taking reports. Do not direct sensitive reports to issues.
-- [ ] Review branch protection for `main`, required reviews and offline checks.
-- [ ] Review `.github/workflows/release-2.yml`: it can upload to an existing
-  release on a workflow-file push to `main` or manual dispatch while private.
-  It has contents write access. Keep fork PR tests read-only and separate
-  from publishing; review action pins and release approvals before launch.
+- [ ] Protect `main` and require pull requests and the Windows x64 offline
+  tests after confirming the check on GitHub. Set a realistic review policy.
+- [ ] Confirm the old upload workflow is absent from the default branch.
+  Verify [offline CI](../.github/workflows/offline.yml) on a test PR. Keep
+  fork tokens read-only, secrets unavailable and outside runs subject to review.
 - [ ] Check the bug and PR templates, then choose which [starter issues](starter-issues.md)
   to open. Obtain owner approval before any release or visibility change.
