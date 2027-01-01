@@ -6,6 +6,11 @@ server admins. Run it locally on the Windows machine hosting the game server.
 This community project is not affiliated with or endorsed by the developers
 or publishers of The Isle.
 
+**Source preview for contributors.** Start with the [offline tests](CONTRIBUTING.md#build-and-test-on-windows)
+or a [starter task](docs/starter-issues.md). No game server is needed to contribute.
+There is no approved binary download yet. The framework-dependent build still
+needs live validation, and Ban Player has not been live-tested.
+
 > **Public test warning:** Use at your own risk. Back up the server configuration
 > and try the app on a test server first. Do not expose RCON to the internet
 > for this app. Keep the RCON port private; no port forwarding is required.
@@ -15,9 +20,8 @@ or publishers of The Isle.
 Install Microsoft's [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0).
 The base .NET Runtime alone does not include Windows Forms. This branch is
 framework-dependent; older self-contained packages are not builds of this branch.
-Use the [source instructions](#building-from-source) below until an approved
-x64 test package is available. Extract a packaged build into a new folder,
-not over an older installation. Unsigned builds may trigger SmartScreen.
+Use the [source instructions](#building-from-source) below. Unsigned builds
+may trigger SmartScreen.
 
 ## Important: local server only
 
@@ -49,11 +53,12 @@ RCON must be enabled in the server's `Game.ini`:
 
 ```ini
 bRconEnabled=true
-RconPassword="choose-a-strong-password"
+RconPassword="<replace-with-a-unique-random-password>"
 RconPort=8888
 ```
 
-Restart the server after changing these settings. Never share your RCON password
+Replace the placeholder before use. Restart the server after changing these settings.
+Never share your RCON password
 or a `Game.ini` that contains it. Because the app connects locally, you do not
 need to open the RCON port to the internet for it.
 
@@ -85,6 +90,11 @@ To create a local build in a fresh output folder (not a release package):
 ```powershell
 dotnet publish "Evrima Server RCON Admin\Evrima Server RCON Admin.csproj" -c Release -r win-x64 --self-contained false -o publish\win-x64
 ```
+
+For a local startup check, run `Evrima Server RCON Admin.exe` from
+`publish\win-x64`, verify the connection screen opens and close it without
+connecting. Before distributing a build, review the [apphost notices](THIRD-PARTY-NOTICES.md)
+and [release checks](docs/launch-checklist.md).
 
 ## Privacy
 
